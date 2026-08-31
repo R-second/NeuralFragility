@@ -18,6 +18,9 @@ dev = [
     "pytest",
 ]
 
+[project.scripts]
+neural-fragility = "NeuralFragility.cli:main"
+
 [tool.setuptools]
 packages = ["NeuralFragility"]
 

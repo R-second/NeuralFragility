@@ -1,5 +1,6 @@
 """NeuralFragility package entrypoint."""
 
+from .csv_io import CSVValidationError, TimeSeriesData, load_csv_timeseries
 from .config import (
     DEFAULT_EPSILON,
     DEFAULT_FS,
@@ -32,14 +33,26 @@ from .fragility_algorithm import (
     maximize_level_value,
     solve_level_set_eigenproblem,
 )
+from .workflow import (
+    AnalysisParameters,
+    FragilityResult,
+    analyze_csv,
+    analyze_timeseries,
+)
 
 __all__ = [
+    "AnalysisParameters",
+    "CSVValidationError",
     "DEFAULT_EPSILON",
     "DEFAULT_FS",
     "DEFAULT_METHOD",
     "DEFAULT_RIDGE",
     "DEFAULT_STEP_MS",
     "DEFAULT_WINDOW_MS",
+    "FragilityResult",
+    "TimeSeriesData",
+    "analyze_csv",
+    "analyze_timeseries",
     "compute_neural_fragility_heatmap",
     "compute_stability_radius_from_matrices",
     "compute_stability_radius_grid_search",
@@ -56,6 +69,7 @@ __all__ = [
     "filter_level_crossings",
     "find_best_interval_midpoint",
     "load_fragility_npz",
+    "load_csv_timeseries",
     "maximize_level_value",
     "calculate_neural_fragility",
     "save_fragility_npz",

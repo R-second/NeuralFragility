@@ -93,12 +93,19 @@ def test_package_exports_high_level_api_and_defaults() -> None:
         eeg_fragility.compute_neural_fragility_heatmap
     )
     for name in (
+        "AnalysisParameters",
+        "CSVValidationError",
         "DEFAULT_FS",
         "DEFAULT_WINDOW_MS",
         "DEFAULT_STEP_MS",
         "DEFAULT_RIDGE",
         "DEFAULT_EPSILON",
         "DEFAULT_METHOD",
+        "FragilityResult",
+        "TimeSeriesData",
+        "analyze_csv",
+        "analyze_timeseries",
         "compute_neural_fragility_heatmap",
+        "load_csv_timeseries",
     ):
         assert name in nf.__all__
