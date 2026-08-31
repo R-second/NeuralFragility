@@ -15,6 +15,13 @@ from typing import TypeAlias
 import numpy as np
 from numpy.typing import NDArray
 
+from config import (
+    DEFAULT_FS,
+    DEFAULT_METHOD,
+    DEFAULT_RIDGE,
+    DEFAULT_STEP_MS,
+    DEFAULT_WINDOW_MS,
+)
 from eeg_fragility import (
     compute_stability_radius_from_matrices,
     create_sliding_windows,
@@ -110,17 +117,31 @@ def main() -> None:
     parser.add_argument(
         "--samples", type=int, default=500, help="Synthetic sample count."
     )
-    parser.add_argument("--fs", type=float, default=200.0, help="Sampling frequency.")
     parser.add_argument(
-        "--window-ms", type=float, default=250.0, help="Window size in milliseconds."
+        "--fs", type=float, default=DEFAULT_FS, help="Sampling frequency."
     )
     parser.add_argument(
-        "--step-ms", type=float, default=125.0, help="Step size in milliseconds."
+        "--window-ms",
+        type=float,
+        default=DEFAULT_WINDOW_MS,
+        help="Window size in milliseconds.",
+    )
+    parser.add_argument(
+        "--step-ms",
+        type=float,
+        default=DEFAULT_STEP_MS,
+        help="Step size in milliseconds.",
+    )
+    parser.add_argument(
+        "--ridge",
+        type=float,
+        default=DEFAULT_RIDGE,
+        help="Ridge regularization for transition estimation.",
     )
     parser.add_argument(
         "--method",
         choices=["branch filtering method", "grid search"],
-        default="branch filtering method",
+        default=DEFAULT_METHOD,
         help="Fragility solver.",
     )
     parser.add_argument(
@@ -139,17 +160,24 @@ def main() -> None:
     windows, times = create_sliding_windows(
         eeg, fs=args.fs, window_size_ms=args.window_ms, step_size_ms=args.step_ms
     )
-    transition_matrices = estimate_transition_matrices(windows, l2_lambda=1e-4)
-    raw_fragility = compute_stability_radius_from_matrices(
-        transition_matrices, method=args.method, gamma=0.01
+    transition_matrices = estimate_transition_matrices(
+        windows,
+        l2_lambda=args.ridge,
     )
-    normalized_fragility = calculate_neural_fragility(raw_fragility)
+    raw_stability_radius = compute_stability_radius_from_matrices(
+        transition_matrices,
+        method=args.method,
+    )
+    neural_fragility = calculate_neural_fragility(raw_stability_radius)
 
     save_fragility_npz(
-        args.data_output, raw_fragility, normalized_fragility, times=times
+        args.data_output,
+        raw_stability_radius,
+        neural_fragility,
+        times=times,
     )
     print(f"Saved fragility arrays to {args.data_output}")
-    plot_heatmap(normalized_fragility, times, args.output)
+    plot_heatmap(neural_fragility, times, args.output)
 
 
 if __name__ == "__main__":

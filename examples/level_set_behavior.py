@@ -146,6 +146,7 @@ def main() -> None:
         help="Matrix name defined in examples/matrix_examples.py.",
     )
     parser.add_argument("--k", type=int, default=0, help="Channel index.")
+    # Experiment-specific gamma and iteration limit; these are not workflow defaults.
     parser.add_argument("--gamma", type=float, default=1e-3, help="Algorithm gamma.")
     parser.add_argument(
         "--grid-size", type=int, default=1000, help="Grid size for reference search."

@@ -22,6 +22,7 @@ from numpy.typing import NDArray
 
 from fragility_algorithm import compute_level_value, maximize_level_value
 
+# Experiment sweeps, intentionally separate from ordinary workflow defaults.
 DEFAULT_GRID_RESOLUTIONS = [100, 300, 1000, 3000, 6000]
 DEFAULT_EPSILON_VALUES = [1e-1, 1e-3, 1e-6]
 

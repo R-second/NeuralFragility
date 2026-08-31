@@ -9,6 +9,23 @@ from numpy.typing import NDArray
 from scipy import linalg
 from scipy.linalg import eig
 
+try:
+    from .config import (
+        DEFAULT_EPSILON,
+        DEFAULT_GAMMA,
+        DEFAULT_GRID_POINTS,
+        DEFAULT_MAX_ITER,
+        DEFAULT_METHOD,
+    )
+except ImportError:
+    from config import (
+        DEFAULT_EPSILON,
+        DEFAULT_GAMMA,
+        DEFAULT_GRID_POINTS,
+        DEFAULT_MAX_ITER,
+        DEFAULT_METHOD,
+    )
+
 FloatArray: TypeAlias = NDArray[np.floating]
 ComplexArray: TypeAlias = NDArray[np.complexfloating]
 IterationLog: TypeAlias = list[dict[str, Any]]
@@ -252,9 +269,9 @@ def maximize_level_value(
     transition_matrix: FloatArray,
     channel_index: int,
     gamma: float,
-    max_iter: int = 20,
+    max_iter: int = DEFAULT_MAX_ITER,
     print_progress: bool = True,
-    epsilon: float = 1e-6,
+    epsilon: float = DEFAULT_EPSILON,
 ) -> tuple[float, float, IterationLog]:
     """Maximize the level-set objective function using the level-set method.
 
@@ -363,7 +380,7 @@ def maximize_level_value(
 def compute_stability_radius_grid_search(
     transition_matrix: FloatArray,
     channel_index: int,
-    num_points: int = 1000,
+    num_points: int = DEFAULT_GRID_POINTS,
 ) -> float:
     """Approximate Stability Radius using grid search.
 
@@ -385,12 +402,12 @@ def compute_stability_radius_grid_search(
 def compute_stability_radius(
     transition_matrix: FloatArray,
     channel_index: int,
-    gamma: float = 0.01,
-    max_iter: int = 20,
+    gamma: float = DEFAULT_GAMMA,
+    max_iter: int = DEFAULT_MAX_ITER,
     print_progress: bool = True,
-    epsilon: float = 1e-6,
-    method: FragilityMethod = "branch filtering method",
-    grid_points: int = 1000,
+    epsilon: float = DEFAULT_EPSILON,
+    method: FragilityMethod = DEFAULT_METHOD,
+    grid_points: int = DEFAULT_GRID_POINTS,
 ) -> tuple[float, float, IterationLog]:
     """Compute the stability radius of a given channel.
 

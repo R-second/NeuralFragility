@@ -22,6 +22,16 @@ from typing import Any, TypeAlias
 import numpy as np
 from numpy.typing import NDArray
 
+from config import (
+    DEFAULT_EPSILON,
+    DEFAULT_GAMMA,
+    DEFAULT_GRID_POINTS,
+    DEFAULT_MAX_ITER,
+    DEFAULT_METHOD,
+    DEFAULT_RIDGE,
+    DEFAULT_STEP_MS,
+    DEFAULT_WINDOW_MS,
+)
 from eeg_fragility import (
     compute_stability_radius_from_matrices,
     create_sliding_windows,
@@ -297,35 +307,49 @@ def main() -> None:
         "--seconds-after", type=float, default=60.0, help="Seconds after seizure onset."
     )
     parser.add_argument(
-        "--window-ms", type=float, default=250.0, help="Window size in milliseconds."
+        "--window-ms",
+        type=float,
+        default=DEFAULT_WINDOW_MS,
+        help="Window size in milliseconds.",
     )
     parser.add_argument(
-        "--step-ms", type=float, default=125.0, help="Step size in milliseconds."
+        "--step-ms",
+        type=float,
+        default=DEFAULT_STEP_MS,
+        help="Step size in milliseconds.",
     )
     parser.add_argument(
         "--ridge",
         type=float,
-        default=1e-4,
+        default=DEFAULT_RIDGE,
         help="Ridge regularization for transition estimation.",
     )
     parser.add_argument(
         "--method",
         choices=["branch filtering method", "grid search"],
-        default="branch filtering method",
+        default=DEFAULT_METHOD,
         help="Fragility solver.",
     )
     parser.add_argument(
         "--grid-points",
         type=int,
-        default=100,
+        default=DEFAULT_GRID_POINTS,
         help='Grid points when method="grid search".',
     )
-    parser.add_argument("--gamma", type=float, default=0.01, help="Algorithm gamma.")
     parser.add_argument(
-        "--max-iter", type=int, default=20, help="Maximum algorithm iterations."
+        "--gamma", type=float, default=DEFAULT_GAMMA, help="Algorithm gamma."
     )
     parser.add_argument(
-        "--epsilon", type=float, default=1e-6, help="Algorithm convergence tolerance."
+        "--max-iter",
+        type=int,
+        default=DEFAULT_MAX_ITER,
+        help="Maximum algorithm iterations.",
+    )
+    parser.add_argument(
+        "--epsilon",
+        type=float,
+        default=DEFAULT_EPSILON,
+        help="Algorithm convergence tolerance.",
     )
     parser.add_argument(
         "--max-windows",
@@ -376,7 +400,7 @@ def main() -> None:
     print(f"Windows shape: {windows.shape}")
     transition_matrices = estimate_transition_matrices(windows, l2_lambda=args.ridge)
 
-    raw_fragility = compute_stability_radius_from_matrices(
+    raw_stability_radius = compute_stability_radius_from_matrices(
         transition_matrices,
         gamma=args.gamma,
         method=args.method,
@@ -385,18 +409,18 @@ def main() -> None:
         epsilon=args.epsilon,
         progress=True,
     )
-    normalized_fragility = calculate_neural_fragility(raw_fragility)
+    neural_fragility = calculate_neural_fragility(raw_stability_radius)
 
     save_fragility_npz(
         args.data_output,
-        raw_fragility,
-        normalized_fragility,
+        raw_stability_radius,
+        neural_fragility,
         times=absolute_window_times,
         channel_names=raw.ch_names,
     )
     print(f"Saved fragility arrays to {args.data_output}")
     plot_heatmap(
-        normalized_fragility,
+        neural_fragility,
         absolute_window_times,
         onset_time,
         raw.ch_names,

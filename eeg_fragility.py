@@ -13,11 +13,31 @@ import numpy as np
 from numpy.typing import NDArray
 
 try:
+    from .config import (
+        DEFAULT_EPSILON,
+        DEFAULT_GAMMA,
+        DEFAULT_GRID_POINTS,
+        DEFAULT_MAX_ITER,
+        DEFAULT_METHOD,
+        DEFAULT_RIDGE,
+        DEFAULT_STEP_MS,
+        DEFAULT_WINDOW_MS,
+    )
     from .fragility_algorithm import (
         FragilityMethod,
         compute_stability_radius,
     )
 except ImportError:
+    from config import (
+        DEFAULT_EPSILON,
+        DEFAULT_GAMMA,
+        DEFAULT_GRID_POINTS,
+        DEFAULT_MAX_ITER,
+        DEFAULT_METHOD,
+        DEFAULT_RIDGE,
+        DEFAULT_STEP_MS,
+        DEFAULT_WINDOW_MS,
+    )
     from fragility_algorithm import (
         FragilityMethod,
         compute_stability_radius,
@@ -62,8 +82,8 @@ def _get_data_and_times(
 def create_sliding_windows(
     raw_or_data: Any,
     fs: float | None = None,
-    window_size_ms: float = 250,
-    step_size_ms: float = 125,
+    window_size_ms: float = DEFAULT_WINDOW_MS,
+    step_size_ms: float = DEFAULT_STEP_MS,
 ) -> tuple[FloatArray, FloatArray]:
     """Create sliding windows from an MNE Raw-like object or a raw data array.
 
@@ -131,7 +151,7 @@ def estimate_linear_dynamics_ols(
 
 def estimate_transition_matrix(
     samples_by_time: FloatArray,
-    l2_lambda: float = 0.0,
+    l2_lambda: float = DEFAULT_RIDGE,
 ) -> FloatArray:
     """Estimate the transition matrix from a single time series window.
 
@@ -161,7 +181,7 @@ def estimate_transition_matrix(
 
 def estimate_transition_matrices(
     windows: FloatArray,
-    l2_lambda: float = 1e-4,
+    l2_lambda: float = DEFAULT_RIDGE,
 ) -> FloatArray:
     """Estimate transition matrices for multiple windows.
 
@@ -221,11 +241,11 @@ def model_fitting_errors(
 
 def compute_stability_radius_from_matrices(
     transition_matrices: FloatArray,
-    gamma: float = 0.01,
-    method: FragilityMethod = "branch filtering method",
-    grid_points: int = 1000,
-    max_iter: int = 20,
-    epsilon: float = 1e-6,
+    gamma: float = DEFAULT_GAMMA,
+    method: FragilityMethod = DEFAULT_METHOD,
+    grid_points: int = DEFAULT_GRID_POINTS,
+    max_iter: int = DEFAULT_MAX_ITER,
+    epsilon: float = DEFAULT_EPSILON,
     progress: bool = False,
 ) -> FloatArray:
     """Compute Stability Radius heatmap from transition matrices.
@@ -284,14 +304,15 @@ def compute_stability_radius_from_matrices(
 def compute_stability_radius_heatmap(
     eeg: FloatArray,
     fs: float,
-    window_sec: float = 0.2,
-    step_sec: float = 0.1,
-    gamma: float = 0.01,
+    window_sec: float = DEFAULT_WINDOW_MS / 1000.0,
+    step_sec: float = DEFAULT_STEP_MS / 1000.0,
+    gamma: float = DEFAULT_GAMMA,
     verbose: bool = False,
-    method: FragilityMethod = "branch filtering method",
-    grid_points: int = 1000,
-    max_iter: int = 20,
-    epsilon: float = 1e-6,
+    method: FragilityMethod = DEFAULT_METHOD,
+    grid_points: int = DEFAULT_GRID_POINTS,
+    max_iter: int = DEFAULT_MAX_ITER,
+    epsilon: float = DEFAULT_EPSILON,
+    l2_lambda: float = DEFAULT_RIDGE,
 ) -> tuple[FloatArray, FloatArray]:
     """Compute Stability Radius heatmap from EEG array.
 
@@ -306,6 +327,7 @@ def compute_stability_radius_heatmap(
         grid_points: Number of grid points to use when `method="grid search"`.
         max_iter: Maximum number of iterations when `method="branch filtering method"`.
         epsilon: Convergence threshold when `method="branch filtering method"`.
+        l2_lambda: Ridge regularization coefficient used when estimating transition matrices.
 
     Returns:
         Stability Radius heatmap and the center times of each window.
@@ -319,8 +341,11 @@ def compute_stability_radius_heatmap(
         window_size_ms=window_sec * 1000,
         step_size_ms=step_sec * 1000,
     )
-    transition_matrices = estimate_transition_matrices(windows, l2_lambda=0.0)
-    heatmap = compute_stability_radius_from_matrices(
+    transition_matrices = estimate_transition_matrices(
+        windows,
+        l2_lambda=l2_lambda,
+    )
+    raw_stability_radius = compute_stability_radius_from_matrices(
         transition_matrices,
         gamma=gamma,
         method=method,
@@ -329,7 +354,7 @@ def compute_stability_radius_heatmap(
         epsilon=epsilon,
         progress=verbose,
     )
-    return heatmap, times
+    return raw_stability_radius, times
 
 
 def calculate_neural_fragility(
@@ -352,14 +377,15 @@ def calculate_neural_fragility(
 def compute_neural_fragility_heatmap(
     eeg: FloatArray,
     fs: float,
-    window_sec: float = 0.2,
-    step_sec: float = 0.1,
-    gamma: float = 0.01,
+    window_sec: float = DEFAULT_WINDOW_MS / 1000.0,
+    step_sec: float = DEFAULT_STEP_MS / 1000.0,
+    gamma: float = DEFAULT_GAMMA,
     verbose: bool = False,
-    method: FragilityMethod = "branch filtering method",
-    grid_points: int = 1000,
-    max_iter: int = 20,
-    epsilon: float = 1e-6,
+    method: FragilityMethod = DEFAULT_METHOD,
+    grid_points: int = DEFAULT_GRID_POINTS,
+    max_iter: int = DEFAULT_MAX_ITER,
+    epsilon: float = DEFAULT_EPSILON,
+    l2_lambda: float = DEFAULT_RIDGE,
 ) -> tuple[FloatArray, FloatArray]:
     """Compute neural fragility heatmap from EEG array.
 
@@ -374,11 +400,12 @@ def compute_neural_fragility_heatmap(
         grid_points: Number of grid points to use when `method="grid search"`.
         max_iter: Maximum number of iterations when `method="branch filtering method"`.
         epsilon: Convergence threshold when `method="branch filtering method"`.
+        l2_lambda: Ridge regularization coefficient used when estimating transition matrices.
 
     Returns:
         Neural fragility heatmap and the center times of each window.
     """
-    heatmap, times = compute_stability_radius_heatmap(
+    raw_stability_radius, times = compute_stability_radius_heatmap(
         eeg,
         fs,
         window_sec=window_sec,
@@ -389,8 +416,9 @@ def compute_neural_fragility_heatmap(
         grid_points=grid_points,
         max_iter=max_iter,
         epsilon=epsilon,
+        l2_lambda=l2_lambda,
     )
-    neural_fragility = calculate_neural_fragility(heatmap)
+    neural_fragility = calculate_neural_fragility(raw_stability_radius)
     return neural_fragility, times
 
 

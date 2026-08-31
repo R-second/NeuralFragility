@@ -1,6 +1,15 @@
 """NeuralFragility package entrypoint."""
 
+from .config import (
+    DEFAULT_EPSILON,
+    DEFAULT_FS,
+    DEFAULT_METHOD,
+    DEFAULT_RIDGE,
+    DEFAULT_STEP_MS,
+    DEFAULT_WINDOW_MS,
+)
 from .eeg_fragility import (
+    compute_neural_fragility_heatmap,
     compute_stability_radius_from_matrices,
     compute_stability_radius_heatmap,
     create_sliding_windows,
@@ -25,6 +34,13 @@ from .fragility_algorithm import (
 )
 
 __all__ = [
+    "DEFAULT_EPSILON",
+    "DEFAULT_FS",
+    "DEFAULT_METHOD",
+    "DEFAULT_RIDGE",
+    "DEFAULT_STEP_MS",
+    "DEFAULT_WINDOW_MS",
+    "compute_neural_fragility_heatmap",
     "compute_stability_radius_from_matrices",
     "compute_stability_radius_grid_search",
     "compute_stability_radius_heatmap",

@@ -15,6 +15,7 @@ import argparse
 import numpy as np
 from numpy.typing import NDArray
 
+from config import DEFAULT_FS, DEFAULT_STEP_MS, DEFAULT_WINDOW_MS
 from eeg_fragility import compute_neural_fragility_heatmap
 
 FloatArray: TypeAlias = NDArray[np.floating]
@@ -99,17 +100,23 @@ def main() -> None:
     A_true = np.random.randn(N, N) * 0.2
     A_true = 0.9 * A_true / np.max(np.abs(np.linalg.eigvals(A_true)))
     eeg = generate_synthetic_data(A_true, n_times=1000, noise_scale=0.05)
-    fs = 200.0
-    heatmap, times = compute_neural_fragility_heatmap(
-        eeg, fs, window_sec=0.2, step_sec=0.1, gamma=0.01
+    fs = DEFAULT_FS
+    neural_fragility, times = compute_neural_fragility_heatmap(
+        eeg,
+        fs,
+        window_sec=DEFAULT_WINDOW_MS / 1000.0,
+        step_sec=DEFAULT_STEP_MS / 1000.0,
     )
 
     if not args.no_plot:
         output_file = Path(args.output)
-        save_heatmap(heatmap, output_file)
+        save_heatmap(neural_fragility, output_file)
         print(f"Saved heatmap to {output_file}")
 
-    print(f"Computed heatmap with shape {heatmap.shape} across {len(times)} windows.")
+    print(
+        "Computed neural fragility with shape "
+        f"{neural_fragility.shape} across {len(times)} windows."
+    )
 
 
 if __name__ == "__main__":

@@ -105,6 +105,8 @@ def run_trials(
             gamma_algo,
             max_iter=max_iter,
             print_progress=False,
+            # Intentionally stricter than the workflow default for this
+            # convergence experiment.
             epsilon=1e-15,
         )
         results.append(extract_level_history(log))

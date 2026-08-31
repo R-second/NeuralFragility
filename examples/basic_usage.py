@@ -9,6 +9,7 @@ except ImportError:
 
 import numpy as np
 
+from config import DEFAULT_FS, DEFAULT_STEP_MS, DEFAULT_WINDOW_MS
 from eeg_fragility import compute_neural_fragility_heatmap
 from eeg_fragility import compute_stability_radius_from_matrices
 from fragility_algorithm import compute_stability_radius
@@ -36,7 +37,6 @@ def main() -> None:
     value, theta, _ = compute_stability_radius(
         transition_matrix=transition_matrix,
         channel_index=0,
-        gamma=0.01,
         print_progress=False,
     )
     print(f"channel 0 stability radius: {value:.6f}")
@@ -44,21 +44,20 @@ def main() -> None:
 
     print("\n2. Compute a neural fragility heatmap from EEG-like data")
     eeg = rng.normal(size=(4, 2000))
-    sampling_frequency = 200.0
-    heatmap, times = compute_neural_fragility_heatmap(
+    sampling_frequency = DEFAULT_FS
+    neural_fragility, times = compute_neural_fragility_heatmap(
         eeg=eeg,
         fs=sampling_frequency,
-        window_sec=0.25,
-        step_sec=0.125,
+        window_sec=DEFAULT_WINDOW_MS / 1000.0,
+        step_sec=DEFAULT_STEP_MS / 1000.0,
     )
-    print(f"heatmap shape: {heatmap.shape}")
+    print(f"neural fragility shape: {neural_fragility.shape}")
     print(f"times shape: {times.shape}")
 
     print("\n3. Compute stability radius values from pre-estimated transition matrices")
     transition_matrices = rng.normal(size=(10, 4, 4)) * 0.1
     stability_radius = compute_stability_radius_from_matrices(
         transition_matrices=transition_matrices,
-        gamma=0.01,
     )
     print(f"stability radius shape: {stability_radius.shape}")
 
