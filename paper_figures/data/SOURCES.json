@@ -1,0 +1,29 @@
+{
+  "comparison_results_N10.npz": {
+    "converted_from": "comparison_results_N10.pkl",
+    "source_sha256": "26141ad459ac1ae5302a3b54502a521ab7142e7c8be5cdfe0708b395594774f6",
+    "asset_sha256": "05bee8859aefe9671fd545dcf232314195aa5c382d5693aa6e704ea866f5051d",
+    "error_metric": "absolute_error_in_xi",
+    "reference": "grid_search_M_10000"
+  },
+  "comparison_results_N50.npz": {
+    "converted_from": "comparison_results_N50.pkl",
+    "source_sha256": "e052b96291d531c34cd9d39527896cc823c771ca502734b52760874bb7a78610",
+    "asset_sha256": "e1bb616f8e693ae7e6a6a61f2b3a667caecd97039a7ea65cd8dd310ccccf350f",
+    "error_metric": "absolute_error_in_xi",
+    "reference": "grid_search_M_10000"
+  },
+  "comparison_results_N100.npz": {
+    "converted_from": "comparison_results_N100.pkl",
+    "source_sha256": "3a6a5658c90efcfb3fb598d7fad8de2234ea46a0afaf60919681b7cc7cfb3dfb",
+    "asset_sha256": "3748e6de225dac9b4eec5a4fb8d907e23d687f7cf0bf3a3c587cd8329a462c33",
+    "error_metric": "absolute_error_in_xi",
+    "reference": "grid_search_M_10000"
+  },
+  "hard_case_matrix2.npz": {
+    "converted_from": "hard_case_matrix2.pkl",
+    "source_sha256": "5afba09624fb17228c632d8fb1e43a2c5b40802bc376ac7440124eb1b5117ada",
+    "asset_sha256": "8bf5bd56edcb96366d27addef3e8cba5078e1de964ed8e489d4b6862225b08d1",
+    "contents": "A: deterministic stable 9x9 float64 matrix"
+  }
+}
