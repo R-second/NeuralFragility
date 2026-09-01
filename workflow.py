@@ -82,7 +82,7 @@ class FragilityResult:
     channel_names: tuple[str, ...]
     sampling_frequency: float
     parameters: AnalysisParameters
-    source_path: Path
+    source_path: Path | None
     time_column: str | None
     sampling_frequency_source: SamplingFrequencySource
     n_samples: int

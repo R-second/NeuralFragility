@@ -1,4 +1,4 @@
-"""Simple command-line interface for in-memory Neural Fragility analysis."""
+"""Researcher-facing command-line interface for Neural Fragility analysis."""
 
 from __future__ import annotations
 
@@ -9,15 +9,17 @@ from collections.abc import Sequence
 try:
     from .config import DEFAULT_RIDGE, DEFAULT_STEP_MS, DEFAULT_WINDOW_MS
     from .csv_io import TimeSeriesData, load_csv_timeseries
+    from .results import SavedFragilityResult, save_fragility_result
     from .workflow import FragilityResult, analyze_timeseries
 except ImportError:
     from config import DEFAULT_RIDGE, DEFAULT_STEP_MS, DEFAULT_WINDOW_MS
     from csv_io import TimeSeriesData, load_csv_timeseries
+    from results import SavedFragilityResult, save_fragility_result
     from workflow import FragilityResult, analyze_timeseries
 
 
 def build_parser() -> argparse.ArgumentParser:
-    """Create the public Phase 2 command-line parser."""
+    """Create the public command-line parser."""
 
     parser = argparse.ArgumentParser(
         prog="neural-fragility",
@@ -48,6 +50,12 @@ def build_parser() -> argparse.ArgumentParser:
         default=DEFAULT_RIDGE,
         help="Ridge regularization for transition-matrix estimation.",
     )
+    parser.add_argument(
+        "--output-dir",
+        default="results",
+        metavar="PATH",
+        help="Parent directory for timestamped analysis results.",
+    )
     return parser
 
 
@@ -72,6 +80,9 @@ def main(argv: Sequence[str] | None = None) -> int:
             ridge=args.ridge,
         )
         _print_result_summary(result)
+        print("Saving results...")
+        saved = save_fragility_result(result, output_dir=args.output_dir)
+        _print_saved_summary(saved)
         return 0
     except (FileNotFoundError, OSError, ValueError) as exc:
         print(f"Error: {exc}", file=sys.stderr)
@@ -109,6 +120,12 @@ def _print_result_summary(result: FragilityResult) -> None:
     print(f"Computed {result.n_windows} windows.")
     print(f"Raw Stability Radius shape: {result.raw_stability_radius.shape}")
     print(f"Neural Fragility shape: {result.neural_fragility.shape}")
+
+
+def _print_saved_summary(saved: SavedFragilityResult) -> None:
+    print("Analysis complete.")
+    print("Results saved to:")
+    print(saved.run_directory)
 
 
 if __name__ == "__main__":

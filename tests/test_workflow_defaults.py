@@ -102,10 +102,13 @@ def test_package_exports_high_level_api_and_defaults() -> None:
         "DEFAULT_EPSILON",
         "DEFAULT_METHOD",
         "FragilityResult",
+        "SavedFragilityResult",
         "TimeSeriesData",
+        "__version__",
         "analyze_csv",
         "analyze_timeseries",
         "compute_neural_fragility_heatmap",
         "load_csv_timeseries",
+        "save_fragility_result",
     ):
         assert name in nf.__all__
