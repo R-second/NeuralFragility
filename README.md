@@ -1,47 +1,12 @@
-NeuralFragility
-===============
+# NeuralFragility
 
-This repository implements the neural fragility algorithm.
+Neural Fragility is a channel- or region-wise measure derived from the column-structured stability radius of an estimated discrete-time linear dynamical system. This repository provides a simple CSV-to-Neural-Fragility workflow, a Python API, numerical experiment and paper-figure tools, and a specialized real EEG/OpenNeuro workflow.
 
-## Requirements
-
-### Minimal requirements
-
-For synthetic examples and numerical experiments, install:
-
-```bash
-pip install -r requirements.txt
-```
-
-The minimal dependencies are:
-
-```text
-numpy
-scipy
-matplotlib
-```
-
-Python `>=3.10` is recommended.
-
-### Additional requirements for real EEG examples
-
-For real data examples, also install:
-
-```bash
-pip install -r requirements-openneuro.txt
-```
-
-The additional dependencies are:
-
-```text
-mne
-pandas
-tqdm
-```
+The software computes a research metric; it is not a clinical diagnostic system.
 
 ## Quick start
 
-Clone the repository and install the minimal dependencies:
+Clone the repository and install it into a virtual environment:
 
 ```bash
 git clone https://github.com/R-second/NeuralFragility.git
@@ -49,356 +14,243 @@ cd NeuralFragility
 
 python -m venv .venv
 source .venv/bin/activate
-
-pip install -r requirements.txt
+python -m pip install .
 ```
 
-Run the simplest bundled example:
+On Windows, activate the environment with `.venv\Scripts\activate`.
+
+Then analyze a multichannel CSV with one command:
 
 ```bash
-python example_usage.py
+neural-fragility data.csv
 ```
 
-This generates a synthetic EEG-like signal, computes the neural fragility heatmap, and saves:
-
-```text
-outputs/synthetic_fragility_heatmap.png
-```
-
-If you only want to check whether the computation works without saving a figure, run:
+From the repository root, the equivalent command is:
 
 ```bash
-python example_usage.py --no-plot
+python run_fragility.py data.csv
 ```
 
+Both commands use the same CLI implementation. A successful run computes the stability radius and normalized Neural Fragility, saves a heatmap, and creates a timestamped result directory under `results/`.
 
-## Basic usage from Python
+## Input CSV format
 
-After installing the package, you can directly call the core functions from Python.
+The input convention is:
 
-This section shows minimal usage examples. More complete examples and executable scripts are introduced in the following sections.
+- A header row is required.
+- Each row after the header is one time sample.
+- Each non-time column is one channel.
+- Channel names must be non-empty and unique.
+- Channel values must be numeric and finite, with no missing cells, `NaN`, or infinity.
+- At least two sample rows are required.
 
-Also, This basic usage examples are collected in one executable script:
+Example without a time column:
+
+```csv
+ch1,ch2,ch3
+0.12,-0.04,1.03
+0.11,-0.02,0.98
+0.09,0.01,0.95
+```
+
+When a CSV has no time column, specifying the sampling frequency explicitly is recommended:
 
 ```bash
-python examples/basic_usage.py
+neural-fragility data.csv --fs 1000
 ```
 
-### Compute stability radius for one matrix and one channel
+If neither a time column nor `--fs` is supplied, the program continues with the default sampling frequency of 1000 Hz and prints a visible warning.
 
-Use `compute_stability_radius` when you already have a transition matrix and want to compute the column pertubation stability radius value of a specific channel.
+### Time columns
 
-```python
-import numpy as np
+The only reserved time-column names are `time` and `time_ms`. Recognition is case-insensitive after surrounding whitespace is removed.
 
-from NeuralFragility.fragility_algorithm import compute_stability_radius
-
-# Example transition matrix
-A = np.array([
-    [0.8, 0.1, 0.0],
-    [0.0, 0.7, 0.2],
-    [0.1, 0.0, 0.6],
-])
-
-# Compute fragility for channel 0
-value, theta, _ = compute_stability_radius(
-    transition_matrix=A,
-    channel_index=0,
-    gamma=0.01,
-    method="branch filtering method",
-    # method="grid search"
-)
-
-print(value)
-```
-
-Here, `channel_index` specifies which channel is perturbed and `method` specifies which algorithm to use. The default is the branch filtering method, which is more accurate than the grid search method. The grid search method is also available for comparison.
-
-### Compute a fragility heatmap from EEG-like data
-
-Use `compute_neural_fragility_heatmap` when you have multichannel time series data and want to compute a time-by-channel fragility heatmap.
-
-```python
-import numpy as np
-
-from NeuralFragility.eeg_fragility import compute_neural_fragility_heatmap
-
-# Example EEG-like data
-# Shape: n_channels x n_times
-eeg = np.random.randn(4, 2000)
-
-# Sampling frequency in Hz
-fs = 200
-
-heatmap, times = compute_neural_fragility_heatmap(
-    eeg=eeg,
-    fs=fs,
-    window_sec=0.25,
-    step_sec=0.125,
-)
-
-print(heatmap.shape)
-print(times.shape)
-```
-
-### Compute stability radius from pre-estimated transition matrices
-
-Use `compute_stability_radius_from_matrices` when you have already estimated transition matrices for each time window.
-
-```python
-import numpy as np
-
-from NeuralFragility.eeg_fragility import compute_stability_radius_from_matrices
-
-# Example transition matrices
-# Shape: n_windows x n_channels x n_channels
-transition_matrices = np.random.randn(10, 4, 4) * 0.1
-
-stability_radius = compute_stability_radius_from_matrices(
-    transition_matrices=transition_matrices,
-    gamma=0.01,
-)
-
-print(stability_radius.shape)
-```
-
-### When to use each function
-
-| Function | Use case |
+| Column | Interpretation |
 |---|---|
-| `compute_stability_radius` | Compute stability radius for one transition matrix and one channel |
-| `compute_neural_fragility_heatmap` | Start from EEG-like time series data and compute a full heatmap |
-| `compute_stability_radius_from_matrices` | Start from pre-estimated transition matrices and compute stability radius values |
-
-For complete runnable examples, see the examples introduced below.
-
-
-## Examples overview
-
-The examples are divided into four groups:
-
-1. Basic usage examples
-2. Synthetic data examples
-3. Numerical experiment examples
-4. OpenNeuro / real EEG examples
-
-| Category | Script | Purpose | 
-|---|---|---|
-| Basic usage | `examples/basic_usage.py` | README basic usage examples |
-| Synthetic data | `example_usage.py` | Minimal working example | 
-| Synthetic data | `examples/synthetic_heatmap.py` | Direct synthetic heatmap example | 
-| EEG pipeline | `examples/openneuro_numpy_pipeline.py` | NumPy-only OpenNeuro-style pipeline | 
-| Numerical experiment | `examples/level_set_behavior.py` | Level-set behavior visualization | 
-| Numerical experiment | `examples/convergence_analysis.py` | Convergence analysis on random stable matrices | 
-| Numerical experiment | `examples/method_comparison.py` | Grid search vs branch filtering method comparison | 
-| Real EEG data | `examples/download_mne_epilepsy_ecog.py` | Download a small MNE epilepsy ECoG sample | 
-| Real EEG data | `examples/openneuro_real_data_pipeline.py` | Run the BrainVision / OpenNeuro-style pipeline | 
-
-
-## Example details
-
-### `examples/synthetic_heatmap.py`
-
-This script directly generates a synthetic multichannel time series, computes a fragility heatmap, and saves a figure.
-
-Run:
-
-```bash
-python examples/synthetic_heatmap.py
-```
-
-You can also change basic parameters:
-
-```bash
-python examples/synthetic_heatmap.py \
-    --output path/to/heatmap.png
-```
-
-### `examples/openneuro_numpy_pipeline.py`
-
-This is a NumPy-only OpenNeuro-style pipeline.
-
-It performs:
-
-1. Synthetic EEG generation
-2. Sliding-window segmentation
-3. Transition matrix estimation by ridge regression
-4. Neural fragility computation
-5. Normalization
-6. `.npz` saving
-7. Heatmap plotting
-
-Run:
-
-```bash
-python examples/openneuro_numpy_pipeline.py
-```
-
-You can also change basic parameters:
-
-```bash
-python examples/openneuro_numpy_pipeline.py \
-  --channels 8 \
-  --samples 1000 \
-  --fs 200 \
-  --window-ms 250 \
-  --step-ms 125
-```
-
-This example is recommended before using real EEG data.
-
-
-### `examples/level_set_behavior.py`
-
-This script visualizes the behavior of the level-set method.
-
-Run:
-
-```bash
-python examples/level_set_behavior.py
-```
-
-The default output is:
-
-```text
-outputs/behaviour_check.png
-```
-
-You can also choose a matrix registered in `examples/matrix_examples.py`:
-
-```bash
-python examples/level_set_behavior.py \
-  --matrix A0 \
-  --output outputs/behaviour_check_A0.png
-```
-
-
-### `examples/convergence_analysis.py`
-
-This script studies convergence behavior on random stable matrices.
-
-Default execution:
-
-```bash
-python examples/convergence_analysis.py
-```
-
-For a quick smoke test:
-
-```bash
-python examples/convergence_analysis.py --trials 2 --size 8 --max-iter 3
-```
-
-The default output is:
-
-```text
-outputs/convergence_analysis.png
-```
-
-The full default setting may take longer, so it is better to start with the smoke test.
-
-
-### `examples/method_comparison.py`
-
-This script compares grid search with the branch filtering method.
-
-Default execution:
-
-```bash
-python examples/method_comparison.py
-```
-
-The script saves numerical results under:
-
-```text
-outputs/comparison_results/
-```
-
-and writes figures under:
-
-```text
-outputs/
-```
-
-For a small smoke test:
-
-```bash
-python examples/method_comparison.py \
-  --sizes 6 8 \
-  --trials 1 \
-  --grid-resolutions 20 40 \
-  --epsilons 1e-1 1e-3 \
-  --max-iter 3
-```
-
-For a larger comparison over several matrix sizes:
-
-```bash
-python examples/method_comparison.py --sizes 10 50 100
-```
-
-
-## OpenNeuro / real EEG pipeline
-
-### Expected data format
-
-The real-data pipeline expects local BrainVision-style files under `data/` by default.
-
-The required files are:
-
-```text
-*_ieeg.vhdr
-*_events.tsv
-*_channels.tsv
-```
+| `time` | Seconds |
+| `time_ms` | Milliseconds |
 
 For example:
 
-```text
-data/
-  sub-pt01_ses-presurgery_task-ictal_acq-ecog_run-01_ieeg.vhdr
-  sub-pt01_ses-presurgery_task-ictal_acq-ecog_run-01_events.tsv
-  sub-pt01_ses-presurgery_task-ictal_acq-ecog_run-01_channels.tsv
+```csv
+time,ch1,ch2
+0.000,0.12,-0.04
+0.001,0.11,-0.02
+0.002,0.09,0.01
 ```
 
-The `data/` directory is intended for local raw data and should not be committed to git.
+The sampling frequency is inferred from the median interval between time values. Times must be finite, strictly increasing, and approximately regularly sampled. Only one reserved time column may be present; names such as `timestamp`, `seconds`, and `t` are not detected automatically.
 
+If `--fs` is supplied together with a time column, the supplied and inferred frequencies must agree. A material conflict causes the command to fail instead of silently choosing one value.
 
-You can use MNE to download a small epilepsy ECoG sample:
+### Preprocessing responsibility
+
+The generic CSV workflow analyzes the values exactly as supplied. It does **not** automatically apply EEG-specific preprocessing such as:
+
+- notch, band-pass, or high-pass filtering;
+- re-referencing;
+- artifact rejection;
+- bad-channel removal;
+- resampling, interpolation, or standardization.
+
+Prepare the data according to the scientific requirements of your study before running the generic workflow. The specialized real EEG example below implements a separate preprocessing pipeline.
+
+## Output files
+
+By default, an analysis of `data.csv` creates:
+
+```text
+results/
+  data/
+    20260901-153000/
+      neural_fragility.csv
+      stability_radius.csv
+      results.npz
+      heatmap.png
+      metadata.json
+```
+
+The timestamp reflects the local run time. If two runs would use the same timestamp, a suffix such as `-01` is added; existing results are not overwritten.
+
+| File | Contents |
+|---|---|
+| `neural_fragility.csv` | Normalized Neural Fragility values. The first column is window-center time in seconds; remaining columns are channels. |
+| `stability_radius.csv` | Raw column-structured stability-radius values with the same table layout. |
+| `results.npz` | Full-precision NumPy arrays: `raw_stability_radius`, `neural_fragility`, `window_times`, and `channel_names`. Loading does not require pickle. |
+| `heatmap.png` | Automatically generated Neural Fragility heatmap with channels vertically and time horizontally. |
+| `metadata.json` | Analysis settings, sample/window counts, channel names, software versions, generated filenames, input filename, and the input CSV SHA-256 digest. |
+
+`metadata.json` does not store the absolute local path to the input file.
+
+Data orientation is intentionally different at the file and array layers:
+
+| Data | Rows / first dimension | Columns / second dimension |
+|---|---|---|
+| Input CSV | Time samples | Channels |
+| Saved result CSVs | Analysis windows | `time`, then channels |
+| Result NumPy arrays | Channels | Analysis windows |
+
+Thus `result.neural_fragility` and `result.raw_stability_radius` both have shape `(n_channels, n_windows)`.
+
+## Analysis parameters
+
+The ordinary workflow uses these defaults:
+
+| Parameter | Default | Notes |
+|---|---:|---|
+| Sampling frequency | 1000 Hz | Used only when there is no time column and no `--fs`. |
+| Window | 500 ms | Sliding-window duration. |
+| Step | 125 ms | Distance between window starts. |
+| Ridge | `1e-3` | Regularization for transition-matrix estimation. |
+| Method | Branch filtering | Default numerical stability-radius method. |
+
+The researcher-facing CLI supports:
+
+- `--fs`
+- `--window-ms`
+- `--step-ms`
+- `--ridge`
+- `--output-dir`
+
+For example:
+
+```bash
+neural-fragility data.csv \
+  --fs 1000 \
+  --window-ms 500 \
+  --step-ms 125 \
+  --ridge 1e-3 \
+  --output-dir results
+```
+
+Use `neural-fragility --help` for the current command reference. Low-level algorithm settings such as `gamma`, `epsilon`, `max_iter`, and grid resolution are intentionally not exposed by the ordinary CLI; the values actually used are recorded in `metadata.json`.
+
+## Python API
+
+The high-level Python API follows the same analysis and persistence workflow as the CLI:
+
+```python
+from NeuralFragility import analyze_csv, save_fragility_result
+
+result = analyze_csv("data.csv", fs=1000)
+saved = save_fragility_result(result)
+
+print(result.neural_fragility.shape)
+print(result.raw_stability_radius.shape)
+print(result.window_times)
+print(result.channel_names)
+print(saved.run_directory)
+```
+
+Omit `fs=1000` when the CSV contains a valid `time` or `time_ms` column. The returned `FragilityResult` also contains the sampling frequency, source information, and complete `AnalysisParameters` used for the calculation.
+
+Advanced users who already have transition matrices or channels-by-time NumPy arrays can use lower-level functions such as `compute_stability_radius`, `compute_stability_radius_from_matrices`, and `compute_neural_fragility_heatmap`.
+
+## Real EEG / OpenNeuro workflow
+
+The generic CSV workflow does not preprocess EEG. A separate BrainVision/OpenNeuro-style pipeline is available in `examples/openneuro_real_data_pipeline.py`.
+
+Install its additional dependencies from the repository root:
+
+```bash
+python -m pip install -r requirements-realdata.txt
+```
+
+Raw OpenNeuro data are not included. The script recursively searches its data directory for one `*_ieeg.vhdr` recording and requires matching `*_events.tsv` and `*_channels.tsv` files. The BrainVision data and marker files referenced by the header must also be present. By default it searches under `data/`.
+
+The helper below downloads MNE's small epilepsy ECoG sample into the git-ignored local `data/` directory:
 
 ```bash
 python examples/download_mne_epilepsy_ecog.py
 ```
 
-### Run a small real-data test
+Run a small preprocessing and analysis smoke test with:
 
 ```bash
 python examples/openneuro_real_data_pipeline.py --max-windows 5
 ```
 
-This limits the analysis to the first few windows, which is useful for checking whether preprocessing and fragility computation work.
+The current script drops channels marked bad, applies a 60-Hz notch filter, applies a fourth-order Butterworth high-pass filter at 0.5 Hz, and uses a common-average reference before analysis. It saves a heatmap and NPZ output under `outputs/` by default. Use `--max-windows 0` for all available windows; full real-data analysis can be computationally expensive.
 
-### Process all windows
+## Reproducing paper figures
 
-```bash
-python examples/openneuro_real_data_pipeline.py --max-windows 0
-```
+Reproducible numerical figure scripts for Figures 3–11 are under `paper_figures/`. Figures 1 and 2 are conceptual manuscript schematics and are not part of this numerical reproduction workflow.
 
-### Specify a data directory
+Each figure script is independently runnable. Curated numerical assets are stored under `paper_figures/data/`, and generated figures and arrays default to `paper_figures/generated/`.
 
-```bash
-python examples/openneuro_real_data_pipeline.py \
-  --data-dir data \
-  --max-windows 5
-```
-
-### Specify a subject/file prefix
-
-If multiple `*_ieeg.vhdr` files are found, pass the prefix explicitly:
+For example:
 
 ```bash
-python examples/openneuro_real_data_pipeline.py \
-  --data-dir data \
-  --subject-prefix sub-pt01_ses-presurgery_task-ictal_acq-ecog_run-01 \
-  --max-windows 5
+python paper_figures/fig3_algorithm2_hard_case.py
+python paper_figures/fig10_pseudospectrum.py
 ```
+
+Runtime-comparison figures depend on the execution environment. Figures 8 and 9 require compatible local real EEG data and the additional real-data dependencies.
+
+## Repository structure
+
+```text
+run_fragility.py          repository CLI entry point
+cli.py                    shared CLI implementation
+csv_io.py                 CSV loading and validation
+workflow.py               high-level in-memory analysis workflow
+fragility_algorithm.py    stability-radius algorithms
+eeg_fragility.py          windowing and transition-matrix utilities
+results.py                result persistence and metadata
+examples/                 synthetic and real-data examples
+paper_figures/            Figure 3–11 reproduction tools
+tests/                    numerical regression and workflow tests
+```
+
+## Development and testing
+
+Install the package in editable mode with its test dependency:
+
+```bash
+python -m pip install -e ".[dev]"
+pytest
+```
+
+## Citation
+
+A manuscript describing the stability-radius formulation and numerical methods is currently in preparation. Citation information will be added upon publication.
