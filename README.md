@@ -33,6 +33,10 @@ python run_fragility.py data.csv
 
 Both commands use the same CLI implementation. A successful run computes the stability radius and normalized Neural Fragility, saves a heatmap, and creates a timestamped result directory under `results/`.
 
+## Documentation
+
+See the [technical documentation](docs/README.md) for the complete CSV contract, result schemas, Python API, real-data workflow, numerical conventions, and Figure 3–11 reproduction guide.
+
 ## Input CSV format
 
 The input convention is:
