@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import csv
+import hashlib
 from dataclasses import dataclass
 from os import PathLike
 from pathlib import Path
@@ -38,9 +39,10 @@ class TimeSeriesData:
     sampling_frequency: float
     channel_names: tuple[str, ...]
     sample_times: FloatArray
-    source_path: Path
+    source_path: Path | None
     time_column: Literal["time", "time_ms"] | None
     sampling_frequency_source: SamplingFrequencySource
+    source_sha256: str | None = None
 
     @property
     def n_channels(self) -> int:
@@ -65,6 +67,7 @@ def load_csv_timeseries(
 
     source_path = Path(path)
     _validate_path(source_path)
+    source_sha256 = _sha256_file(source_path)
     rows = _read_csv_rows(source_path)
     header = _validate_header(rows[0])
 
@@ -121,6 +124,7 @@ def load_csv_timeseries(
         source_path=source_path,
         time_column=time_column,
         sampling_frequency_source=frequency_source,
+        source_sha256=source_sha256,
     )
 
 
@@ -133,6 +137,16 @@ def _validate_path(path: Path) -> None:
         raise CSVValidationError(
             f"Input file must have a .csv extension: {path.name}"
         )
+
+
+def _sha256_file(path: Path, chunk_size: int = 1024 * 1024) -> str:
+    """Return a streaming SHA-256 digest captured when the CSV is loaded."""
+
+    digest = hashlib.sha256()
+    with path.open("rb") as handle:
+        for chunk in iter(lambda: handle.read(chunk_size), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
 
 
 def _read_csv_rows(path: Path) -> list[list[str]]:

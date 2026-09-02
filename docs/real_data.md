@@ -104,7 +104,3 @@ Use `--help` for all specialized options:
 ```bash
 python examples/openneuro_real_data_pipeline.py --help
 ```
-
-## Known implementation note
-
-If MNE or pandas is missing, the current script's error message refers to obsolete `requirements-openneuro.txt`. The repository's actual dependency file is `requirements-realdata.txt`, as used above. This message is intentionally documented rather than changed in this documentation-only phase.

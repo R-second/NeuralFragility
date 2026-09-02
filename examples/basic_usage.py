@@ -19,10 +19,10 @@ def main() -> None:
     """Run the basic NeuralFragility usage examples.
 
     Args:
-        なし。
+        None.
 
     Returns:
-        なし。
+        None.
     """
     rng = np.random.default_rng(0)
 

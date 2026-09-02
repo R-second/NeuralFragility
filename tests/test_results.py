@@ -67,6 +67,7 @@ def result(tmp_path) -> FragilityResult:
         time_column="time_ms",
         sampling_frequency_source="time",
         n_samples=40,
+        source_sha256=hashlib.sha256(source_path.read_bytes()).hexdigest(),
     )
 
 
@@ -161,7 +162,7 @@ def test_metadata_describes_actual_run(tmp_path, result) -> None:
         "input_file": "patient01.csv",
         "input_file_name": "patient01.csv",
         "input_file_stem": "patient01",
-        "input_sha256": hashlib.sha256(result.source_path.read_bytes()).hexdigest(),
+        "input_sha256": result.source_sha256,
         "max_iter": result.parameters.max_iter,
         "method": result.parameters.method,
         "n_channels": 2,
@@ -188,10 +189,35 @@ def test_metadata_describes_actual_run(tmp_path, result) -> None:
     assert str(tmp_path) not in metadata_text
 
 
+def test_metadata_uses_hash_captured_before_source_changes(tmp_path) -> None:
+    input_path = tmp_path / "source.csv"
+    original_bytes = b"ch1,ch2\n1,2\n2,3\n3,4\n4,5\n"
+    input_path.write_bytes(original_bytes)
+
+    analysis = nf.analyze_csv(
+        input_path,
+        fs=100.0,
+        window_ms=20.0,
+        step_ms=10.0,
+    )
+    expected_sha256 = hashlib.sha256(original_bytes).hexdigest()
+    assert analysis.source_sha256 == expected_sha256
+
+    input_path.write_bytes(b"ch1,ch2\n100,200\n200,300\n")
+    saved = nf.save_fragility_result(analysis, output_dir=tmp_path / "results")
+    metadata = json.loads(saved.metadata.read_text(encoding="utf-8"))
+
+    assert metadata["input_sha256"] == expected_sha256
+    assert metadata["input_sha256"] != hashlib.sha256(
+        input_path.read_bytes()
+    ).hexdigest()
+
+
 def test_fileless_result_uses_null_file_metadata(tmp_path, result) -> None:
     fileless_result = replace(
         result,
         source_path=None,
+        source_sha256=None,
         time_column=None,
         sampling_frequency_source="explicit",
     )

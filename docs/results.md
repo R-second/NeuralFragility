@@ -87,7 +87,7 @@ The schema version is currently `1.0`. Important fields are:
 | `created_at` | Local run time as an ISO-8601 timestamp with timezone when available |
 | `input_file`, `input_file_name` | Input filename only |
 | `input_file_stem` | Filename without extension |
-| `input_sha256` | SHA-256 of the exact input CSV bytes |
+| `input_sha256` | SHA-256 of the exact input CSV bytes, captured when the CSV was loaded |
 | `time_column` | `"time"`, `"time_ms"`, or `null` |
 | `sampling_frequency_source` | `"time"`, `"time_ms"`, `"explicit"`, or `"default"` |
 | `n_channels`, `n_samples`, `n_windows` | Data and result dimensions |
@@ -101,7 +101,7 @@ The schema version is currently `1.0`. Important fields are:
 | `python_version`, `numpy_version`, `scipy_version`, `platform` | Software/platform information |
 | `generated_files` | Names of the Neural Fragility CSV, stability-radius CSV, NPZ, and heatmap |
 
-The absolute input path is deliberately not stored. `input_sha256` identifies exact file bytes but does not by itself record data ownership, preprocessing history, or scientific provenance outside that file. For results created without a source file, file-specific fields and the hash are `null`.
+The absolute input path is deliberately not stored. `input_sha256` is captured during CSV loading and carried with the analysis result; the source file is not re-hashed during saving. It identifies exact file bytes but does not by itself record data ownership, preprocessing history, or scientific provenance outside that file. For results created without a source file, file-specific fields and the hash are `null`.
 
 ## Atomic and non-overwriting behavior
 

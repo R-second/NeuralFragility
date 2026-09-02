@@ -52,11 +52,25 @@ def sample_eigenvalues(samples: int, epsilon: float, seed: int) -> dict[str, np.
 
 def make_figure(output: str, data_output: str, samples: int, epsilon: float, seed: int) -> None:
     data = sample_eigenvalues(samples, epsilon, seed)
-    points = data["perturbed_eigenvalues"].reshape(-1)
+    points = np.asarray(
+        data["perturbed_eigenvalues"],
+        dtype=np.complex128,
+    ).reshape(-1)
+    original_eigenvalues = np.asarray(
+        data["original_eigenvalues"],
+        dtype=np.complex128,
+    )
     plt = pyplot()
     figure, axes = plt.subplots(figsize=(9, 6))
     axes.scatter(points.real, points.imag, s=4, alpha=0.25, color="tab:blue", rasterized=True, label="Perturbed eigenvalues")
-    axes.scatter(data["original_eigenvalues"].real, data["original_eigenvalues"].imag, marker="x", s=80, color="tab:red", label="Original eigenvalues")
+    axes.scatter(
+        original_eigenvalues.real,
+        original_eigenvalues.imag,
+        marker="x",
+        s=80,
+        color="tab:red",
+        label="Original eigenvalues",
+    )
     theta = np.linspace(0, 2 * np.pi, 500)
     axes.plot(np.cos(theta), np.sin(theta), "k--", label="Unit circle")
     axes.set(xlabel="Real Part", ylabel="Imaginary Part", xlim=PLOT_RANGE[:2], ylim=PLOT_RANGE[2:])

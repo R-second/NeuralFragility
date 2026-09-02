@@ -44,6 +44,7 @@ htmlcov/
 .coverage.*
 .cache
 outputs/
+results/
 paper_figures/generated/*
 !paper_figures/generated/.gitkeep
 nosetests.xml
@@ -208,6 +209,11 @@ cython_debug/
 # .vscode/
 # Temporary file for partial code execution
 tempCodeRunnerFile.py
+*.swp
+*.swo
+*~
+.DS_Store
+.idea/
 
 # Ruff stuff:
 .ruff_cache/

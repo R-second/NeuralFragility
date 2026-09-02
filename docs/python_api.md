@@ -24,7 +24,7 @@ print(data.sample_times)
 print(data.sampling_frequency)
 ```
 
-Important `TimeSeriesData` fields are `data`, `sampling_frequency`, `channel_names`, `sample_times`, `source_path`, `time_column`, and `sampling_frequency_source`.
+Important `TimeSeriesData` fields are `data`, `sampling_frequency`, `channel_names`, `sample_times`, `source_path`, `source_sha256`, `time_column`, and `sampling_frequency_source`. `source_sha256` is captured while loading and remains associated with the data if the source file later changes.
 
 ### `analyze_csv`
 
@@ -64,7 +64,7 @@ Important `FragilityResult` fields:
 | `channel_names` | Ordered tuple of names |
 | `sampling_frequency` | Frequency actually used |
 | `parameters` | `AnalysisParameters` used by the workflow |
-| `source_path`, `time_column`, `sampling_frequency_source` | Input provenance |
+| `source_path`, `source_sha256`, `time_column`, `sampling_frequency_source` | Input provenance captured during loading |
 | `n_samples`, `n_channels`, `n_windows` | Dimensions |
 
 ### `analyze_timeseries`

@@ -47,11 +47,19 @@ def compute_pseudospectrum(points: int, epsilon: float) -> dict[str, np.ndarray]
 
 def make_figure(output: str, data_output: str, points: int, epsilon: float) -> None:
     data = compute_pseudospectrum(points, epsilon)
+    eigenvalues = np.asarray(data["eigenvalues"], dtype=np.complex128)
     plt = pyplot()
     figure, axes = plt.subplots(figsize=(9, 6))
     axes.contourf(data["X"], data["Y"], data["sigma_min"], levels=[0, epsilon], colors=["tab:blue"], alpha=0.3)
     axes.contour(data["X"], data["Y"], data["sigma_min"], levels=[epsilon], colors=["tab:blue"], linewidths=2)
-    axes.scatter(data["eigenvalues"].real, data["eigenvalues"].imag, marker="x", s=80, color="tab:red", label="Original eigenvalues")
+    axes.scatter(
+        eigenvalues.real,
+        eigenvalues.imag,
+        marker="x",
+        s=80,
+        color="tab:red",
+        label="Original eigenvalues",
+    )
     theta = np.linspace(0, 2 * np.pi, 500)
     axes.plot(np.cos(theta), np.sin(theta), "k--", label="Unit circle")
     axes.set(xlabel="Real Part", ylabel="Imaginary Part", xlim=PLOT_RANGE[:2], ylim=PLOT_RANGE[2:])

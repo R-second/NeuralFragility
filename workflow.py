@@ -86,6 +86,7 @@ class FragilityResult:
     time_column: str | None
     sampling_frequency_source: SamplingFrequencySource
     n_samples: int
+    source_sha256: str | None = None
 
     @property
     def n_channels(self) -> int:
@@ -146,6 +147,7 @@ def analyze_timeseries(
         time_column=timeseries.time_column,
         sampling_frequency_source=timeseries.sampling_frequency_source,
         n_samples=timeseries.n_samples,
+        source_sha256=timeseries.source_sha256,
     )
 
 

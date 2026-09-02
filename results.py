@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import csv
-import hashlib
 import json
 import platform
 from dataclasses import dataclass
@@ -177,7 +176,7 @@ def _build_metadata(
         input_file = result.source_path.name
         input_file_name = result.source_path.name
         input_file_stem = result.source_path.stem
-        input_sha256 = _sha256_file(result.source_path)
+        input_sha256 = result.source_sha256
 
     return {
         "result_format_version": RESULT_FORMAT_VERSION,
@@ -219,14 +218,6 @@ def _build_metadata(
             "heatmap": HEATMAP_PNG,
         },
     }
-
-
-def _sha256_file(path: Path, chunk_size: int = 1024 * 1024) -> str:
-    digest = hashlib.sha256()
-    with path.open("rb") as handle:
-        for chunk in iter(lambda: handle.read(chunk_size), b""):
-            digest.update(chunk)
-    return digest.hexdigest()
 
 
 def _write_metadata(path: Path, metadata: dict[str, Any]) -> None:

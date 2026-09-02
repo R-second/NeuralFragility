@@ -43,6 +43,7 @@ from eeg_fragility import (
 DEFAULT_PREFIX = "auto"
 FloatArray: TypeAlias = NDArray[np.floating]
 PathLikeStr: TypeAlias = str | PathLike[str]
+REAL_DATA_REQUIREMENTS_FILE = "requirements-realdata.txt"
 
 
 def require_optional_dependencies() -> tuple[Any, Any]:
@@ -59,7 +60,8 @@ def require_optional_dependencies() -> tuple[Any, Any]:
         import pandas as pd
     except ImportError as exc:
         raise SystemExit(
-            "Install OpenNeuro extras first: pip install -r requirements-openneuro.txt"
+            "Install real-data dependencies first: "
+            f"python -m pip install -r {REAL_DATA_REQUIREMENTS_FILE}"
         ) from exc
     return mne, pd
 
@@ -152,7 +154,7 @@ def load_and_preprocess_raw(args: argparse.Namespace) -> tuple[Any, float, float
     """Load BrainVision recordings and preprocess them according to CLI settings.
 
     Args:
-        args: `argparse` で得た設定値。
+        args: Parsed command-line settings.
 
     Returns:
         Preprocessed MNE Raw object, detected seizure onset time, and crop start time.

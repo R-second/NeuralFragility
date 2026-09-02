@@ -26,6 +26,8 @@ This becomes an internal array with shape `(3 channels, 3 samples)`. The loader 
 
 The input path must be a readable file with a `.csv` extension. Extension matching is case-insensitive.
 
+The loader computes a streaming SHA-256 digest of the source file when it loads the CSV. This captured digest follows the in-memory analysis into `metadata.json`, so saving later does not hash a potentially changed file from disk.
+
 ## Header contract
 
 A header row is required. After parsing the header:
