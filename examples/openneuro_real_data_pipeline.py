@@ -46,6 +46,18 @@ PathLikeStr: TypeAlias = str | PathLike[str]
 REAL_DATA_REQUIREMENTS_FILE = "requirements-realdata.txt"
 
 
+def require_pandas() -> Any:
+    """Import pandas for BIDS tabular metadata helpers."""
+    try:
+        import pandas as pd
+    except ImportError as exc:
+        raise SystemExit(
+            "Install real-data dependencies first: "
+            f"python -m pip install -r {REAL_DATA_REQUIREMENTS_FILE}"
+        ) from exc
+    return pd
+
+
 def require_optional_dependencies() -> tuple[Any, Any]:
     """Import optional dependencies for OpenNeuro pipeline, exiting with an error message if not found.
 
@@ -57,12 +69,12 @@ def require_optional_dependencies() -> tuple[Any, Any]:
     """
     try:
         import mne
-        import pandas as pd
     except ImportError as exc:
         raise SystemExit(
             "Install real-data dependencies first: "
             f"python -m pip install -r {REAL_DATA_REQUIREMENTS_FILE}"
         ) from exc
+    pd = require_pandas()
     return mne, pd
 
 
@@ -75,7 +87,7 @@ def detect_seizure_onset(events_file: PathLikeStr) -> float:
     Returns:
         The onset time of the first row containing `onset` in the `trial_type` column.
     """
-    _, pd = require_optional_dependencies()
+    pd = require_pandas()
     events = pd.read_csv(events_file, sep="\t")
     onset_rows = events[
         events["trial_type"].str.contains("onset", case=False, na=False)
@@ -94,12 +106,84 @@ def load_bad_channels(channels_file: PathLikeStr) -> list[str]:
     Returns:
         List of channel names where `status` is `bad`.
     """
-    _, pd = require_optional_dependencies()
-    channels = pd.read_csv(channels_file, sep="\t")
+    pd = require_pandas()
+    channels = pd.read_csv(channels_file, sep="\t", keep_default_na=False)
     if "status" not in channels.columns:
         return []
     bad_rows = channels[channels["status"].astype(str).str.lower() == "bad"]
     return bad_rows["name"].tolist()
+
+
+def load_channel_metadata(channels_file: PathLikeStr) -> Any:
+    """Load BIDS channel metadata while preserving literal channel names."""
+    pd = require_pandas()
+    channels = pd.read_csv(channels_file, sep="\t", keep_default_na=False)
+    required = {"name", "type", "status"}
+    missing = sorted(required.difference(channels.columns))
+    if missing:
+        raise ValueError(
+            f"Channel metadata {channels_file} is missing required columns: "
+            f"{', '.join(missing)}"
+        )
+    names = channels["name"].astype(str)
+    if names.str.len().eq(0).any():
+        raise ValueError(f"Channel metadata {channels_file} contains an empty name.")
+    duplicates = names[names.duplicated()].unique().tolist()
+    if duplicates:
+        raise ValueError(
+            f"Channel metadata {channels_file} contains duplicate names: "
+            f"{', '.join(duplicates)}"
+        )
+    return channels
+
+
+def select_good_ecog_channels(
+    channels: Any,
+    raw_channel_names: list[str],
+) -> list[str]:
+    """Select exactly the channels marked ``ECOG`` and ``good`` in TSV metadata."""
+    metadata_names = channels["name"].astype(str).tolist()
+    raw_names = list(raw_channel_names)
+    missing_metadata = [name for name in raw_names if name not in metadata_names]
+    missing_recording = [name for name in metadata_names if name not in raw_names]
+    if missing_metadata or missing_recording:
+        details = []
+        if missing_metadata:
+            details.append(
+                "recording channels absent from channels.tsv: "
+                + ", ".join(missing_metadata)
+            )
+        if missing_recording:
+            details.append(
+                "channels.tsv names absent from recording: "
+                + ", ".join(missing_recording)
+            )
+        raise ValueError(
+            "Channel metadata and BrainVision recording disagree; "
+            + "; ".join(details)
+        )
+
+    rows_by_name = channels.set_index("name")
+    selected = [
+        name
+        for name in raw_names
+        if str(rows_by_name.at[name, "type"]).strip().upper() == "ECOG"
+        and str(rows_by_name.at[name, "status"]).strip().lower() == "good"
+    ]
+    if not selected:
+        raise ValueError("No channels are marked type=ECOG and status=good.")
+    return selected
+
+
+def load_good_ecog_channels(
+    channels_file: PathLikeStr,
+    raw_channel_names: list[str],
+) -> list[str]:
+    """Load channels.tsv and return good-ECOG names in recording order."""
+    return select_good_ecog_channels(
+        load_channel_metadata(channels_file),
+        raw_channel_names,
+    )
 
 
 def resolve_openneuro_files(
@@ -166,8 +250,6 @@ def load_and_preprocess_raw(args: argparse.Namespace) -> tuple[Any, float, float
         args.subject_prefix,
     )
     seizure_onset_time = detect_seizure_onset(events_file)
-    bad_channels = load_bad_channels(channels_file)
-
     tmin = seizure_onset_time - args.seconds_before
     tmax = seizure_onset_time + args.seconds_after
 
@@ -179,8 +261,14 @@ def load_and_preprocess_raw(args: argparse.Namespace) -> tuple[Any, float, float
     raw_cropped = raw.crop(tmin=crop_start_time, tmax=crop_end_time)
     raw_cropped.load_data()
 
+    good_ecog_channels = load_good_ecog_channels(
+        channels_file,
+        list(raw_cropped.ch_names),
+    )
     channels_to_drop = [
-        channel for channel in bad_channels if channel in raw_cropped.ch_names
+        channel
+        for channel in raw_cropped.ch_names
+        if channel not in good_ecog_channels
     ]
     if channels_to_drop:
         raw_cropped.drop_channels(channels_to_drop)
@@ -200,7 +288,8 @@ def load_and_preprocess_raw(args: argparse.Namespace) -> tuple[Any, float, float
     print(f"Detected onset: {seizure_onset_time:.3f} s")
     print(f"Cropped time range: {crop_start_time:.3f} s to {crop_end_time:.3f} s")
     print(f"Loaded data shape: {raw_cropped.get_data().shape} (channels, samples)")
-    print(f"Dropped bad channels: {len(channels_to_drop)}")
+    print(f"Retained good ECOG channels: {len(good_ecog_channels)}")
+    print(f"Excluded non-good/non-ECOG channels: {len(channels_to_drop)}")
     return raw_cropped, seizure_onset_time, crop_start_time
 
 

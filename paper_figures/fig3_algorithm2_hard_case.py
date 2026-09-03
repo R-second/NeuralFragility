@@ -40,7 +40,7 @@ def make_figure(
 
     plt = pyplot()
     figure, axes = plt.subplots(figsize=(10, 7))
-    axes.plot(theta, objective, color="black", lw=2.5, label=r"$\Xi(\theta)$")
+    axes.plot(theta, objective, color="black", lw=2.5, label=r"$\phi_1(\theta)$")
     styles = ("--", ":", "-.", (0, (6, 2)), (0, (3, 1, 1, 1)))
     for index, entry in enumerate(log[1:]):
         axes.axhline(entry["level"], color="0.35", ls=styles[index % len(styles)], lw=1.5, label=fr"$\Xi_{index}={entry['level']:.3f}$")
@@ -48,7 +48,7 @@ def make_figure(
         axes.scatter(crossings, np.full(crossings.size, entry["level"]), facecolor="white", edgecolor="black", zorder=5)
         axes.scatter(entry["next_theta"], entry["next_level"], marker="*", s=130, color="black", zorder=6)
     axes.scatter(final_theta, final_xi, marker="D", s=70, facecolor="white", edgecolor="black", linewidth=2, label="Final result", zorder=7)
-    axes.set(xlabel=r"$\theta$ [rad]", ylabel=r"Objective value $\Xi(\theta)$", xlim=(0, np.pi))
+    axes.set(xlabel=r"$\theta$ [rad]", ylabel=r"Objective value $\phi_1(\theta)$", xlim=(0, np.pi))
     axes.grid(True, alpha=0.3)
     axes.legend(fontsize=9)
     figure.tight_layout()

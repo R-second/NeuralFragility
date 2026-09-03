@@ -214,7 +214,7 @@ Run a small preprocessing and analysis smoke test with:
 python examples/openneuro_real_data_pipeline.py --max-windows 5
 ```
 
-The current script drops channels marked bad, applies a 60-Hz notch filter, applies a fourth-order Butterworth high-pass filter at 0.5 Hz, and uses a common-average reference before analysis. It saves a heatmap and NPZ output under `outputs/` by default. Use `--max-windows 0` for all available windows; full real-data analysis can be computationally expensive.
+The current script preserves literal `channels.tsv` names, retains only channels marked `type = ECOG` and `status = good`, then applies a 60-Hz notch filter, a fourth-order Butterworth high-pass filter at 0.5 Hz, and common-average reference over the retained channels. It saves a heatmap and NPZ output under `outputs/` by default. Use `--max-windows 0` for all available windows; full real-data analysis can be computationally expensive.
 
 ## Reproducing paper figures
 

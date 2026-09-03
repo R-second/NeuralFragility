@@ -50,7 +50,7 @@ With `--subject-prefix PREFIX`, the script recursively searches for `PREFIX_ieeg
 
 Seizure onset is read from `<prefix>_events.tsv`. The script selects the first row whose `trial_type` contains `onset`, case-insensitively, and converts its `onset` field to seconds.
 
-Bad channels are read from `<prefix>_channels.tsv`. Rows whose `status` value equals `bad`, case-insensitively, contribute their `name`; matching channels are dropped from the MNE recording. If the TSV lacks a `status` column, no channels are marked bad by this step.
+Channel selection is authoritative from `<prefix>_channels.tsv`. Literal names such as `N/A` are preserved while reading the table. After trimming surrounding whitespace and comparing values case-insensitively, the workflow retains only rows with `type = ECOG` and `status = good`. Channel names are matched exactly to the BrainVision recording; an unexpected mismatch is reported rather than silently including an unresolved channel.
 
 ## Current preprocessing sequence
 
@@ -59,10 +59,10 @@ The current script performs these operations in order:
 1. Read the BrainVision recording with MNE.
 2. Crop from `onset - seconds_before` to `onset + seconds_after`, clamped to recording bounds. Both defaults are 60 seconds.
 3. Load the cropped samples into memory.
-4. Drop bad channels that exist in the recording.
+4. Retain only channels marked `ECOG` and `good` in `channels.tsv`.
 5. Apply a 60-Hz notch filter with `notch_widths=2.0`; `--notch-freq 0` disables it.
 6. Apply an MNE IIR Butterworth high-pass filter at 0.5 Hz using design order 4 and no low-pass; `--highpass-freq 0` disables it.
-7. Apply common-average reference without projection; `--no-car` disables it.
+7. Apply common-average reference without projection across the retained good-ECOG channels; `--no-car` disables it.
 
 The script does not resample the recording.
 

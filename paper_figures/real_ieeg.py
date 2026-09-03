@@ -95,6 +95,7 @@ def run(args: argparse.Namespace, method: str) -> None:
         notch_width_hz=np.asarray(args.notch_width),
         highpass_freq_hz=np.asarray(args.highpass_freq),
         common_average_reference=np.asarray(not args.no_car),
+        channel_selection=np.asarray("channels.tsv type=ECOG status=good"),
         dataset_accession=np.asarray("OpenNeuro ds003029 version 1.0.7"),
         source_file_name=np.asarray(Path(vhdr_file).name),
         subject_prefix=np.asarray(resolved_subject_prefix),
