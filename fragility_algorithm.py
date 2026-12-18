@@ -439,6 +439,47 @@ def compute_stability_radius_grid_search(
     return 1.0 / peak_level if peak_level != 0 else np.inf
 
 
+def _levels_all_channels(
+    transition_matrix: FloatArray,
+    points: ComplexArray,
+    chunk_size: int = 128,
+) -> FloatArray:
+    """Evaluate d(G_R(s)^T, G_I(s)^T R) for every channel at the given points s.
+
+    Row k of (sI - A)^{-1} is G(s) = e_k^T (sI - A)^{-1}, so one inverse per
+    point gives all channels. Returns an array of shape `(len(points), n_channels)`.
+    """
+    a = np.asarray(transition_matrix, dtype=float)
+    n_channels = a.shape[0]
+    identity = np.eye(n_channels)
+    levels = np.empty((len(points), n_channels))
+    for start in range(0, len(points), chunk_size):
+        z = np.asarray(points[start : start + chunk_size])
+        inverse = np.linalg.inv(z[:, None, None] * identity - a)
+        real_part, imag_part = inverse.real, inverse.imag
+        real_norm_sq = np.einsum("tkj,tkj->tk", real_part, real_part)
+        imag_norm_sq = np.einsum("tkj,tkj->tk", imag_part, imag_part)
+        real_imag_dot = np.einsum("tkj,tkj->tk", real_part, imag_part)
+        # Same rule as compute_level_value for a vanishing imaginary part.
+        has_imag = imag_norm_sq >= 1e-12
+        value_sq = np.where(
+            has_imag,
+            real_norm_sq - real_imag_dot**2 / np.where(has_imag, imag_norm_sq, 1.0),
+            real_norm_sq,
+        )
+        levels[start : start + len(z)] = np.sqrt(np.maximum(value_sq, 0.0))
+    return levels
+
+
+def _radii_from_levels(levels: FloatArray, thetas: FloatArray) -> tuple[FloatArray, FloatArray]:
+    """Return per-channel radii 1/max(level) and the angle of the maximum."""
+    index = np.argmax(levels, axis=0)
+    best_level = levels[index, np.arange(levels.shape[1])]
+    with np.errstate(divide="ignore"):
+        radii = np.where(best_level > 0, 1.0 / best_level, np.inf)
+    return radii, thetas[index]
+
+
 def compute_stability_radius_grid_search_all(
     transition_matrix: FloatArray,
     num_points: int = DEFAULT_GRID_POINTS,
@@ -460,43 +501,42 @@ def compute_stability_radius_grid_search_all(
     Returns:
         `(radii, peak_thetas)`, each of shape `(n_channels,)`.
     """
-    a = np.asarray(transition_matrix, dtype=float)
-    n_channels = a.shape[0]
     thetas = np.linspace(0.0, np.pi, num_points)
     points = np.exp(1j * thetas)
     points[0] = 1.0
     if num_points > 1:
         points[-1] = -1.0
-    identity = np.eye(n_channels)
+    levels = _levels_all_channels(transition_matrix, points, chunk_size)
+    return _radii_from_levels(levels, thetas)
 
-    best_level = np.full(n_channels, -np.inf)
-    best_theta = np.zeros(n_channels)
-    channels = np.arange(n_channels)
-    for start in range(0, num_points, chunk_size):
-        z = points[start : start + chunk_size]
-        # Row k of (sI - A)^{-1} is G(s) = e_k^T (sI - A)^{-1}.
-        inverse = np.linalg.inv(z[:, None, None] * identity - a)
-        real_part, imag_part = inverse.real, inverse.imag
-        real_norm_sq = np.einsum("tkj,tkj->tk", real_part, real_part)
-        imag_norm_sq = np.einsum("tkj,tkj->tk", imag_part, imag_part)
-        real_imag_dot = np.einsum("tkj,tkj->tk", real_part, imag_part)
-        # Same rule as compute_level_value for a vanishing imaginary part.
-        has_imag = imag_norm_sq >= 1e-12
-        value_sq = np.where(
-            has_imag,
-            real_norm_sq - real_imag_dot**2 / np.where(has_imag, imag_norm_sq, 1.0),
-            real_norm_sq,
-        )
-        levels = np.sqrt(np.maximum(value_sq, 0.0))
-        index = np.argmax(levels, axis=0)
-        chunk_best = levels[index, channels]
-        better = chunk_best > best_level
-        best_level[better] = chunk_best[better]
-        best_theta[better] = thetas[start + index[better]]
 
-    with np.errstate(divide="ignore"):
-        radii = np.where(best_level > 0, 1.0 / best_level, np.inf)
-    return radii, best_theta
+def compute_stability_radius_first_quadrant_all(
+    transition_matrix: FloatArray,
+    num_points: int = 100,
+    chunk_size: int = 128,
+) -> tuple[FloatArray, FloatArray]:
+    """Reproduce the target-eigenvalue sampling of the R package EZFragility.
+
+    EZFragility (version 2.1.1, `fragilityRow`) evaluates the minimum-norm column
+    perturbation only at s_j = sqrt(1 - w_j^2) + i w_j with w_j = j / N,
+    j = 1, ..., N (default N = 100): the first quadrant of the unit circle,
+    uniform in w = sin(theta), excluding s = 1. For a fixed s the minimum norm
+    equals 1 / d(G_R(s)^T, G_I(s)^T R) (Appendix B), so this function returns
+    1 / max_j d(...) for every channel, for comparison on the same matrix.
+
+    Args:
+        transition_matrix: stable transition matrix of shape `(n_channels, n_channels)`.
+        num_points: number of sample points N.
+        chunk_size: number of points inverted at once (memory control).
+
+    Returns:
+        `(radii, peak_thetas)`, each of shape `(n_channels,)`.
+    """
+    omega = np.arange(1, num_points + 1) / num_points
+    thetas = np.arcsin(omega)
+    points = np.sqrt(1.0 - omega**2) + 1j * omega
+    levels = _levels_all_channels(transition_matrix, points, chunk_size)
+    return _radii_from_levels(levels, thetas)
 
 
 def compute_stability_radius(

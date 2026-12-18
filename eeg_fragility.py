@@ -156,12 +156,17 @@ def estimate_linear_dynamics_ols(
 def estimate_transition_matrix(
     samples_by_time: FloatArray,
     l2_lambda: float = DEFAULT_RIDGE,
+    relative_l2_lambda: float | None = None,
 ) -> FloatArray:
     """Estimate the transition matrix from a single time series window.
 
     Args:
         samples_by_time: Array of shape `(n_times, n_channels)` representing the time series.
         l2_lambda: Ridge regularization coefficient. Use `0.0` for ordinary least squares.
+        relative_l2_lambda: If given, the coefficient is set to
+            `relative_l2_lambda * trace(X0 X0^T) / n_channels`, where X0 holds the
+            regressor samples of the window, and `l2_lambda` is ignored. This makes
+            the estimate invariant to the units of the signals.
 
     Returns:
         Transition matrix of shape `(n_channels, n_channels)`.
@@ -176,9 +181,12 @@ def estimate_transition_matrix(
 
     current_samples = samples_by_time[:-1, :].T
     next_samples = samples_by_time[1:, :].T
+    gram = current_samples @ current_samples.T
+    if relative_l2_lambda is not None:
+        l2_lambda = relative_l2_lambda * float(np.trace(gram)) / n_channels
     regularization = l2_lambda * np.eye(n_channels)
 
-    lhs = current_samples @ current_samples.T + regularization
+    lhs = gram + regularization
     rhs = next_samples @ current_samples.T
     return rhs @ np.linalg.pinv(lhs)
 
@@ -186,12 +194,14 @@ def estimate_transition_matrix(
 def estimate_transition_matrices(
     windows: FloatArray,
     l2_lambda: float = DEFAULT_RIDGE,
+    relative_l2_lambda: float | None = None,
 ) -> FloatArray:
     """Estimate transition matrices for multiple windows.
 
     Args:
         windows: Array of shape `(n_windows, n_channels, n_samples)` representing the windows.
         l2_lambda: Ridge regularization coefficient passed to `estimate_transition_matrix`.
+        relative_l2_lambda: Relative ridge coefficient passed to `estimate_transition_matrix`.
 
     Returns:
         Array of transition matrices with shape `(n_windows, n_channels, n_channels)`.
@@ -210,6 +220,7 @@ def estimate_transition_matrices(
         transition_matrices[window_index] = estimate_transition_matrix(
             window.T,
             l2_lambda=l2_lambda,
+            relative_l2_lambda=relative_l2_lambda,
         )
 
     return transition_matrices
