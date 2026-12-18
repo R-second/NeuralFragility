@@ -74,6 +74,58 @@ def compute_level_value(
     return float(np.sqrt(np.maximum(value_sq, 0.0)))
 
 
+def compute_regularized_singular_values(
+    transition_matrix: FloatArray,
+    channel_index: int,
+    theta: float,
+    gamma: float,
+) -> tuple[float, float]:
+    """Calculate the two singular values of M(gamma, G(s)) where s = exp(i*theta).
+
+    Uses the closed-form expressions of Theorem 1 (column perturbation case).
+
+    Args:
+        transition_matrix: transition matrix of shape `(n_channels, n_channels)`.
+        channel_index: index of the channel or node to evaluate the perturbation response.
+        theta: angle on the unit circle in radians.
+        gamma: parameter
+
+    Returns:
+        `(sigma_1, sigma_2)`, the largest and second largest singular values.
+        Returns `(0.0, 0.0)` if the linear system is singular.
+    """
+    n_channels = transition_matrix.shape[0]
+    point_on_unit_circle = np.exp(1j * theta)
+    identity = np.eye(n_channels)
+
+    try:
+        selector = np.zeros(n_channels)
+        selector[channel_index] = 1.0
+        transfer_vector = linalg.solve(
+            (point_on_unit_circle * identity - transition_matrix).T,
+            selector,
+        )
+    except np.linalg.LinAlgError:
+        return 0.0, 0.0
+
+    real_part = np.real(transfer_vector)
+    imag_part = np.imag(transfer_vector)
+    real_norm_sq = np.sum(real_part**2)
+    imag_norm_sq = np.sum(imag_part**2)
+    real_imag_dot_sq = np.dot(real_part, imag_part) ** 2
+
+    base_term = real_norm_sq
+    regularized_imag_term = 0.5 * (gamma**2 + 1 / gamma**2) * imag_norm_sq
+    sqrt_inner = (gamma + 1 / gamma) ** 2 * (imag_norm_sq**2) + 4 * real_imag_dot_sq
+    correction_term = 0.5 * np.abs(gamma - 1 / gamma) * np.sqrt(sqrt_inner)
+    sigma_1_sq = base_term + regularized_imag_term + correction_term
+    sigma_2_sq = base_term + regularized_imag_term - correction_term
+    return (
+        float(np.sqrt(np.maximum(sigma_1_sq, 0.0))),
+        float(np.sqrt(np.maximum(sigma_2_sq, 0.0))),
+    )
+
+
 def compute_regularized_level_value(
     transition_matrix: FloatArray,
     channel_index: int,
@@ -91,32 +143,9 @@ def compute_regularized_level_value(
     Returns:
         The second singular value of M(gamma, G(s)) where s = exp(i*theta). Returns `0.0` if the linear system is singular.
     """
-    n_channels = transition_matrix.shape[0]
-    point_on_unit_circle = np.exp(1j * theta)
-    identity = np.eye(n_channels)
-
-    try:
-        selector = np.zeros(n_channels)
-        selector[channel_index] = 1.0
-        transfer_vector = linalg.solve(
-            (point_on_unit_circle * identity - transition_matrix).T,
-            selector,
-        )
-    except np.linalg.LinAlgError:
-        return 0.0
-
-    real_part = np.real(transfer_vector)
-    imag_part = np.imag(transfer_vector)
-    real_norm_sq = np.sum(real_part**2)
-    imag_norm_sq = np.sum(imag_part**2)
-    real_imag_dot_sq = np.dot(real_part, imag_part) ** 2
-
-    base_term = real_norm_sq
-    regularized_imag_term = 0.5 * (gamma**2 + 1 / gamma**2) * imag_norm_sq
-    sqrt_inner = (gamma + 1 / gamma) ** 2 * (imag_norm_sq**2) + 4 * real_imag_dot_sq
-    correction_term = 0.5 * np.abs(gamma - 1 / gamma) * np.sqrt(sqrt_inner)
-    value_sq = base_term + regularized_imag_term - correction_term
-    return float(np.sqrt(np.maximum(value_sq, 0.0)))
+    return compute_regularized_singular_values(
+        transition_matrix, channel_index, theta, gamma
+    )[1]
 
 
 def solve_level_set_eigenproblem(
@@ -187,8 +216,9 @@ def extract_unit_circle_angles(
     if not angles:
         return np.array([])
 
-    rounded_angles = np.round(np.array(angles), 5)
-    return np.sort(np.unique(rounded_angles))
+    # Angles are not rounded: near a narrow peak, rounding to a fixed number of
+    # decimals shifts a crossing enough to change sigma_2 by more than any fixed tolerance.
+    return np.sort(np.unique(np.array(angles)))
 
 
 def filter_level_crossings(
@@ -197,9 +227,15 @@ def filter_level_crossings(
     gamma: float,
     level_value: float,
     candidate_angles: FloatArray,
-    tolerance: float = 1e-4,
+    tolerance: float | None = None,
 ) -> FloatArray:
-    """Verify candidate angles from the generalized eigenvalue problem against the regularized level-set objective function.
+    """Keep the candidate angles at which the level is crossed by sigma_2.
+
+    The generalized eigenvalue problem returns angles at which either sigma_1 or
+    sigma_2 of M(gamma, G(s)) equals `level_value`. Each angle is assigned to the
+    branch whose value is closer to the level, using the closed-form singular values
+    (Theorem 1). Unlike an absolute tolerance, this test does not depend on the
+    scale of `level_value` or on how steep the objective is near the crossing.
 
     Args:
         transition_matrix: transition matrix of shape `(n_channels, n_channels)`.
@@ -207,20 +243,20 @@ def filter_level_crossings(
         gamma: regularization parameter.
         level_value: level-set value to verify against.
         candidate_angles: candidate angles obtained from the generalized eigenvalue problem.
-        tolerance: tolerance for the consistency check with the regularized objective function.
+        tolerance: unused; kept for backward compatibility.
 
     Returns:
         Array of verified angles.
     """
     verified_angles: list[float] = []
     for theta in candidate_angles:
-        candidate_value = compute_regularized_level_value(
+        sigma_1, sigma_2 = compute_regularized_singular_values(
             transition_matrix,
             channel_index,
             theta,
             gamma,
         )
-        if np.abs(candidate_value - level_value) < tolerance:
+        if np.abs(sigma_2 - level_value) <= np.abs(sigma_1 - level_value):
             verified_angles.append(theta)
     return np.array(verified_angles)
 
@@ -330,7 +366,6 @@ def maximize_level_value(
             gamma,
             current_level,
             candidate_angles,
-            tolerance=1e-2,
         )
         if print_progress:
             print(
