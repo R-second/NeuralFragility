@@ -32,6 +32,11 @@ IterationLog: TypeAlias = list[dict[str, Any]]
 FragilityMethod: TypeAlias = Literal["branch filtering method", "grid search"]
 
 
+def is_schur_stable(transition_matrix: FloatArray) -> bool:
+    """Return True if all eigenvalues of the matrix lie in the open unit disk."""
+    return bool(np.max(np.abs(np.linalg.eigvals(transition_matrix))) < 1.0)
+
+
 def compute_level_value(
     transition_matrix: FloatArray,
     channel_index: int,
@@ -434,6 +439,66 @@ def compute_stability_radius_grid_search(
     return 1.0 / peak_level if peak_level != 0 else np.inf
 
 
+def compute_stability_radius_grid_search_all(
+    transition_matrix: FloatArray,
+    num_points: int = DEFAULT_GRID_POINTS,
+    chunk_size: int = 128,
+) -> tuple[FloatArray, FloatArray]:
+    """Approximate the stability radius of every channel by grid search.
+
+    For each grid point s, the vectors e_k^T (sI - A)^{-1} for all channels k are
+    the rows of one matrix inverse, so all channels are evaluated with one
+    inversion per grid point. The grid is the same as in
+    `compute_stability_radius_grid_search`, with s = 1 and s = -1 set exactly at
+    the endpoints.
+
+    Args:
+        transition_matrix: stable transition matrix of shape `(n_channels, n_channels)`.
+        num_points: number of grid points on `[0, pi]`.
+        chunk_size: number of grid points inverted at once (memory control).
+
+    Returns:
+        `(radii, peak_thetas)`, each of shape `(n_channels,)`.
+    """
+    a = np.asarray(transition_matrix, dtype=float)
+    n_channels = a.shape[0]
+    thetas = np.linspace(0.0, np.pi, num_points)
+    points = np.exp(1j * thetas)
+    points[0] = 1.0
+    if num_points > 1:
+        points[-1] = -1.0
+    identity = np.eye(n_channels)
+
+    best_level = np.full(n_channels, -np.inf)
+    best_theta = np.zeros(n_channels)
+    channels = np.arange(n_channels)
+    for start in range(0, num_points, chunk_size):
+        z = points[start : start + chunk_size]
+        # Row k of (sI - A)^{-1} is G(s) = e_k^T (sI - A)^{-1}.
+        inverse = np.linalg.inv(z[:, None, None] * identity - a)
+        real_part, imag_part = inverse.real, inverse.imag
+        real_norm_sq = np.einsum("tkj,tkj->tk", real_part, real_part)
+        imag_norm_sq = np.einsum("tkj,tkj->tk", imag_part, imag_part)
+        real_imag_dot = np.einsum("tkj,tkj->tk", real_part, imag_part)
+        # Same rule as compute_level_value for a vanishing imaginary part.
+        has_imag = imag_norm_sq >= 1e-12
+        value_sq = np.where(
+            has_imag,
+            real_norm_sq - real_imag_dot**2 / np.where(has_imag, imag_norm_sq, 1.0),
+            real_norm_sq,
+        )
+        levels = np.sqrt(np.maximum(value_sq, 0.0))
+        index = np.argmax(levels, axis=0)
+        chunk_best = levels[index, channels]
+        better = chunk_best > best_level
+        best_level[better] = chunk_best[better]
+        best_theta[better] = thetas[start + index[better]]
+
+    with np.errstate(divide="ignore"):
+        radii = np.where(best_level > 0, 1.0 / best_level, np.inf)
+    return radii, best_theta
+
+
 def compute_stability_radius(
     transition_matrix: FloatArray,
     channel_index: int,
@@ -443,6 +508,7 @@ def compute_stability_radius(
     epsilon: float = DEFAULT_EPSILON,
     method: FragilityMethod = DEFAULT_METHOD,
     grid_points: int = DEFAULT_GRID_POINTS,
+    check_stability: bool = True,
 ) -> tuple[float, float, IterationLog]:
     """Compute the stability radius of a given channel.
 
@@ -455,10 +521,15 @@ def compute_stability_radius(
         epsilon: minimum improvement width for convergence criterion when `method="branch filtering method"`.
         method: stability radius computation method, either `"branch filtering method"` or `"grid search"`.
         grid_points: number of grid points to use when `method="grid search"`.
+        check_stability: if True, return a radius of 0 when the matrix is not
+            Schur stable (an eigenvalue already lies on or outside the unit circle).
 
     Returns:
         Best stability radius value, corresponding angle, and diagnostic log for each iteration.
     """
+    if check_stability and not is_schur_stable(transition_matrix):
+        # Definition 1: no perturbation is needed to reach |lambda| >= 1.
+        return 0.0, float("nan"), [{"method": method, "unstable": True}]
     if method == "grid search":
         thetas = np.linspace(0, np.pi, grid_points)
         levels = np.array(

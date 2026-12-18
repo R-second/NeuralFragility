@@ -26,6 +26,8 @@ try:
     from .fragility_algorithm import (
         FragilityMethod,
         compute_stability_radius,
+        compute_stability_radius_grid_search_all,
+        is_schur_stable,
     )
 except ImportError:
     from config import (
@@ -41,6 +43,8 @@ except ImportError:
     from fragility_algorithm import (
         FragilityMethod,
         compute_stability_radius,
+        compute_stability_radius_grid_search_all,
+        is_schur_stable,
     )
 
 FloatArray: TypeAlias = NDArray[np.floating]
@@ -285,6 +289,15 @@ def compute_stability_radius_from_matrices(
 
     for window_index in iterator:
         transition_matrix = transition_matrices[window_index]
+        if not is_schur_stable(transition_matrix):
+            # Unstable window: the minimum destabilizing perturbation is 0 for every channel.
+            raw_stability_radius[:, window_index] = 0.0
+            continue
+        if method == "grid search":
+            raw_stability_radius[:, window_index], _ = (
+                compute_stability_radius_grid_search_all(transition_matrix, grid_points)
+            )
+            continue
         for channel_index in range(n_channels):
             value, _, _ = compute_stability_radius(
                 transition_matrix,
@@ -295,6 +308,7 @@ def compute_stability_radius_from_matrices(
                 epsilon=epsilon,
                 method=method,
                 grid_points=grid_points,
+                check_stability=False,
             )
             raw_stability_radius[channel_index, window_index] = value
 
@@ -369,9 +383,12 @@ def calculate_neural_fragility(
     Returns:
         Neural fragility array following the convention `(max - raw) / max`.
     """
-    raw_stability_radius = np.asarray(raw_stability_radius)
+    raw_stability_radius = np.asarray(raw_stability_radius, dtype=float)
     max_vals = np.max(raw_stability_radius, axis=0)
-    return (max_vals - raw_stability_radius) / (max_vals + eps)
+    neural_fragility = (max_vals - raw_stability_radius) / (max_vals + eps)
+    # Windows whose radii are all zero (unstable transition matrix) are undefined.
+    neural_fragility[:, max_vals <= 0] = np.nan
+    return neural_fragility
 
 
 def compute_neural_fragility_heatmap(
