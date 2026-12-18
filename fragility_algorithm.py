@@ -404,6 +404,9 @@ def maximize_level_value(
                     print(
                         f"Improvement {improvement:.6f} is less than epsilon {epsilon:.6f}."
                     )
+            if next_theta is not None and next_level > current_level:
+                current_level = next_level
+                best_theta = next_theta
             break
 
         if print_progress:
