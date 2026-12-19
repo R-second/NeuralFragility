@@ -87,7 +87,7 @@ def make_tex(results: str) -> str:
                 out.append(f"\\addlegendentry{{Method 2, $n={n}$}}")
         out.append("\\end{axis}")
     out.append(r"\end{tikzpicture}")
-    out.append(r"\par\smallskip\ref{accuracycostlegend}")
+    out.append(r"\par\smallskip\pgfplotslegendfromname{accuracycostlegend}")
     return "\n".join(out) + "\n"
 
 
