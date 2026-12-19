@@ -447,7 +447,7 @@ def test_real_ieeg_figure_defaults_are_method_specific() -> None:
     branch = build_parser(9, "branch filtering method").parse_args([])
 
     assert grid.grid_points == 100
-    assert branch.epsilon == pytest.approx(1e-6)
+    assert branch.epsilon == 0.0
     assert (grid.seconds_before, grid.seconds_after) == (30.0, 30.0)
     assert (branch.window_ms, branch.step_ms, branch.ridge) == (500.0, 125.0, 1e-3)
     assert grid.output != branch.output

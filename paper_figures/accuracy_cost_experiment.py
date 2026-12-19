@@ -6,18 +6,17 @@ Random stable matrices A = c * G / rho(G) with standard Gaussian G and
   regime "0.999":   c = 0.999
 For every matrix, the stability radius Gamma(A, k) is computed for all nodes k.
 
-Reference: phi*_k = max(Method 2 with epsilon = 1e-12, dense grid on [0, pi]
+Reference: phi*_k = max(Method 2 for all gamma values run, dense grid on [0, pi]
 plus eigenvalue angles plus bounded local refinement), Gamma_ref = 1 / phi*_k.
 
 Method 1: all-node grid search with one matrix inversion per grid point.
-Method 2: branch filtering per node. One run with epsilon = 1e-12 records the
-level and elapsed time of every iteration, and the result and time for a
-larger epsilon are read off from the first iteration whose improvement is
-below epsilon (the iterates do not depend on epsilon).
+Method 2: branch filtering per node with the default stopping rule (stop when
+no midpoint improves the level, at most DEFAULT_MAX_ITER iterations), for one or
+more values of gamma; the first gamma is the main setting.
 
 Usage:
     OPENBLAS_NUM_THREADS=1 python paper_figures/accuracy_cost_experiment.py \
-        --n 50 --regime 0.99 --trials 20 --out results_n50_0.99.npz
+        --n 50 --regime 0.99 --trials 20 --gammas 1e-3 1e-2 1e-1 --out results_n50_0.99.npz
 """
 from __future__ import annotations
 
@@ -32,6 +31,7 @@ try:
 except ImportError:  # run as a script from the repository root
     import _bootstrap  # noqa: F401
 
+from config import DEFAULT_MAX_ITER
 from fragility_algorithm import (
     _levels_all_channels,
     compute_level_value,
@@ -40,9 +40,6 @@ from fragility_algorithm import (
 )
 
 GRID_SIZES = (100, 300, 1000, 3000, 10000)
-EPSILONS = (1e-1, 1e-3, 1e-6)
-REF_EPSILON = 1e-12
-REF_MAX_ITER = 100
 REF_GRID = 20001
 SEEDS = {"uniform": 101, "0.99": 102, "0.999": 103}
 
@@ -81,29 +78,13 @@ def grid_reference(a: np.ndarray, n_local: int = 3) -> tuple[np.ndarray, np.ndar
     return best, best_theta
 
 
-def truncate(log: list[dict], epsilon: float) -> tuple[float, float, int]:
-    """Level, elapsed time and iteration count of a run stopped with `epsilon`."""
-    for entry in log[1:]:
-        nxt = entry.get("next_level")
-        improved = nxt is not None and entry["next_theta"] is not None and nxt > entry["level"]
-        if (not improved) or (nxt - entry["level"]) < epsilon:
-            level = max(entry["level"], nxt) if improved else entry["level"]
-            return level, entry["elapsed"], entry["iter"]
-    last = log[-1]
-    level = max(last["level"], last.get("next_level") or last["level"])
-    return level, last["elapsed"], last["iter"]
-
-
 def method2_runs(a: np.ndarray, gamma: float) -> dict:
     n = a.shape[0]
-    lv = np.empty((len(EPSILONS) + 1, n))
-    tm = np.empty_like(lv)
-    it = np.empty_like(lv)
+    lv, tm, it = np.empty(n), np.empty(n), np.empty(n)
     for k in range(n):
-        _, _, log = maximize_level_value(a, k, gamma, max_iter=REF_MAX_ITER,
-                                         print_progress=False, epsilon=REF_EPSILON)
-        for j, eps in enumerate(EPSILONS + (REF_EPSILON,)):
-            lv[j, k], tm[j, k], it[j, k] = truncate(log, eps)
+        level, _, log = maximize_level_value(a, k, gamma, max_iter=DEFAULT_MAX_ITER,
+                                             print_progress=False, epsilon=0.0)
+        lv[k], tm[k], it[k] = level, log[-1]["elapsed"], log[-1]["iter"]
     return {"level": lv, "time": tm, "iters": it}
 
 
@@ -112,7 +93,7 @@ def main() -> None:
     ap.add_argument("--n", type=int, required=True)
     ap.add_argument("--regime", choices=list(SEEDS), required=True)
     ap.add_argument("--trials", type=int, default=20)
-    ap.add_argument("--gammas", type=float, nargs="*", default=[1e-2],
+    ap.add_argument("--gammas", type=float, nargs="*", default=[1e-3],
                     help="gamma values for Method 2; the first is the main setting")
     ap.add_argument("--out", required=True)
     args = ap.parse_args()
@@ -144,8 +125,7 @@ def main() -> None:
             res[f"m2_level_g{g:g}"].append(out["level"])
             res[f"m2_time_g{g:g}"].append(out["time"])
             res[f"m2_iters_g{g:g}"].append(out["iters"])
-            if m2ref is None:
-                m2ref = out["level"][-1]
+            m2ref = out["level"] if m2ref is None else np.maximum(m2ref, out["level"])
         res["grid_phi"].append(gphi)
         res["m2ref_phi"].append(m2ref)
         ref = np.maximum(gphi, m2ref)
@@ -153,7 +133,7 @@ def main() -> None:
         res["ref_theta"].append(np.where(m2ref >= gphi, np.nan, gtheta))
         print(f"trial {trial}: rho={res['rho'][-1]:.4f}, "
               f"grid-vs-M2ref max rel diff {np.max(np.abs(gphi / m2ref - 1)):.1e}", flush=True)
-    np.savez(args.out, n=args.n, regime=args.regime, grid_sizes=GRID_SIZES, epsilons=EPSILONS,
+    np.savez(args.out, n=args.n, regime=args.regime, grid_sizes=GRID_SIZES,
              gammas=np.array(args.gammas), **{k: np.array(v) for k, v in res.items()})
 
 

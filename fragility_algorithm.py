@@ -268,6 +268,12 @@ def filter_level_crossings(
     return np.array(verified_angles)
 
 
+# Intervals between level crossings that are narrower than this (in radians)
+# are not evaluated. A larger value (1e-6) acted as an error floor near sharp
+# peaks when gamma is small.
+MIN_INTERVAL_WIDTH = 1e-9
+
+
 def find_best_interval_midpoint(
     transition_matrix: FloatArray,
     channel_index: int,
@@ -292,7 +298,7 @@ def find_best_interval_midpoint(
     best_theta = None
     best_level = current_level
     for start_theta, end_theta in zip(boundaries[:-1], boundaries[1:]):
-        if (end_theta - start_theta) < 1e-6:
+        if (end_theta - start_theta) < MIN_INTERVAL_WIDTH:
             continue
 
         midpoint_theta = (start_theta + end_theta) / 2.0
@@ -324,7 +330,9 @@ def maximize_level_value(
         gamma: regularization parameter.
         max_iter: maximum number of level-set iterations.
         print_progress: whether to print iteration logs to standard output.
-        epsilon: minimum improvement width for convergence criterion.
+        epsilon: optional early stop when the improvement of the level is
+            smaller than epsilon. With the default 0, the iteration stops when
+            no midpoint improves the level (or after `max_iter` iterations).
 
     Returns:
         Best level value, corresponding angle, and diagnostic log for each iteration.
@@ -572,7 +580,7 @@ def compute_stability_radius(
         gamma: regularization parameter when `method="branch filtering method"`.
         max_iter: maximum number of level-set iterations when `method="branch filtering method"`.
         print_progress: whether to print iteration logs to standard output when `method="branch filtering method"`.
-        epsilon: minimum improvement width for convergence criterion when `method="branch filtering method"`.
+        epsilon: optional early stop (improvement smaller than epsilon) when `method="branch filtering method"`; 0 by default.
         method: stability radius computation method, either `"branch filtering method"` or `"grid search"`.
         grid_points: number of grid points to use when `method="grid search"`.
         check_stability: if True, return a radius of 0 when the matrix is not
