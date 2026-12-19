@@ -51,13 +51,13 @@ def make_matrix(rng: np.random.Generator, n: int, regime: str) -> np.ndarray:
     return c * g / rho
 
 
-def grid_reference(a: np.ndarray, n_local: int = 3) -> tuple[np.ndarray, np.ndarray]:
+def grid_reference(a: np.ndarray, n_local: int = 3, num: int = REF_GRID) -> tuple[np.ndarray, np.ndarray]:
     """Dense grid + eigenvalue angles + bounded refinement, all nodes."""
     n = a.shape[0]
     ang = np.angle(np.linalg.eigvals(a))
     ang = ang[(ang > 0) & (ang < np.pi)]
     extra = np.concatenate([ang, ang * (1 - 1e-4), np.minimum(ang * (1 + 1e-4), np.pi)])
-    thetas = np.unique(np.concatenate([np.linspace(0.0, np.pi, REF_GRID), extra]))
+    thetas = np.unique(np.concatenate([np.linspace(0.0, np.pi, num), extra]))
     points = np.exp(1j * thetas)
     points[0], points[-1] = 1.0, -1.0
     levels = _levels_all_channels(a, points)
