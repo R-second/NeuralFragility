@@ -33,7 +33,7 @@ def setup_fonts() -> None:
         "font.family": "serif",
         "font.serif": ["TeX Gyre Termes", "Times New Roman", "Nimbus Roman", "DejaVu Serif"],
         "mathtext.fontset": "stix",
-        "font.size": 9,
+        "font.size": 10,
         "pdf.fonttype": 42,
     })
 
@@ -44,14 +44,14 @@ def make_figure(data: str, output: str) -> None:
     t = d["times"] - d["onset"]
     panels = [("nf_m2", "(a) Search over the whole unit circle (Method 2)"),
               ("nf_ez", "(b) First-quadrant sampling of EZFragility")]
-    fig, axes = plt.subplots(2, 1, figsize=(6.3, 5.2), sharex=True, constrained_layout=True)
+    fig, axes = plt.subplots(2, 1, figsize=(5.77, 4.8), sharex=True, constrained_layout=True)
     n = d["nf_m2"].shape[0]
     extent = (t[0], t[-1], n + 0.5, 0.5)
     for ax, (key, title) in zip(axes, panels):
         im = ax.imshow(d[key], aspect="auto", cmap="turbo", vmin=0.0, vmax=1.0,
                        extent=extent, interpolation="nearest", rasterized=True)
         ax.axvline(0.0, color="white", lw=1.0, ls="--")
-        ax.set_title(title, loc="left", fontsize=9)
+        ax.set_title(title, loc="left", fontsize=10)
         ax.set_ylabel("Channel")
         ax.set_yticks([1, 20, 40, 60, 80])
     axes[-1].set_xlabel("Time relative to seizure onset (s)")

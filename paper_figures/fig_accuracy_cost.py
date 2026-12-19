@@ -57,7 +57,7 @@ def make_tex(results: str) -> str:
             f"xmin=1e-4, xmax=200, ymin={FLOOR / 3:g}, ymax=100",
             "ytick={1e-14,1e-10,1e-6,1e-2,1e2}",
             "xtick={1e-3,1e-1,1e1}",
-            "tick label style={font=\\scriptsize}", "label style={font=\\small}",
+            "tick label style={font=\\footnotesize}", "label style={font=\\small}",
             "title style={font=\\small}", f"title={{{title}}}",
             "xlabel={time per matrix (s)}",
             "grid=major", "major grid style={gray!25}",
@@ -67,7 +67,7 @@ def make_tex(results: str) -> str:
             opts.append("ylabel={max.\\ relative error}")
             opts.append("legend to name=accuracycostlegend")
             opts.append("legend columns=3")
-            opts.append("legend style={font=\\scriptsize, draw=none, /tikz/every even column/.append style={column sep=6pt}}")
+            opts.append("legend style={font=\\footnotesize, draw=none, /tikz/every even column/.append style={column sep=6pt}}")
         else:
             opts.append("yticklabels={}")
         out.append("\\begin{axis}[" + ",\n  ".join(opts) + "]")
