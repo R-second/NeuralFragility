@@ -53,7 +53,7 @@ def make_tex(results: str) -> str:
     out = [COLOR_DEFS, r"\begin{tikzpicture}"]
     for p, (regime, title) in enumerate(REGIMES):
         opts = [
-            "xmode=log", "ymode=log", "width=0.37\\linewidth", "height=0.37\\linewidth",
+            "xmode=log", "ymode=log", "width=0.345\\linewidth", "height=0.37\\linewidth",
             f"xmin=1e-4, xmax=200, ymin={FLOOR / 3:g}, ymax=100",
             "ytick={1e-14,1e-10,1e-6,1e-2,1e2}",
             "xtick={1e-3,1e-1,1e1}",
@@ -61,7 +61,7 @@ def make_tex(results: str) -> str:
             "title style={font=\\small}", f"title={{{title}}}",
             "xlabel={time per matrix (s)}",
             "grid=major", "major grid style={gray!25}",
-            f"at={{({p * 0.355}\\linewidth,0)}}",
+            f"at={{({p * 0.325}\\linewidth,0)}}",
         ]
         if p == 0:
             opts.append("ylabel={max.\\ relative error}")
