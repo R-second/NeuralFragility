@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from typing import Literal, TypeAlias, Any
 
+import time
+
 import numpy as np
 from numpy.typing import NDArray
 from scipy import linalg
@@ -326,7 +328,9 @@ def maximize_level_value(
 
     Returns:
         Best level value, corresponding angle, and diagnostic log for each iteration.
+        Each log entry has an `elapsed` field: seconds since the start of this call.
     """
+    start_time = time.perf_counter()
     value_at_zero = compute_level_value(transition_matrix, channel_index, 0.0)
     value_at_pi = compute_level_value(transition_matrix, channel_index, np.pi)
 
@@ -338,7 +342,13 @@ def maximize_level_value(
         best_theta = np.pi
 
     iteration_log = [
-        {"iter": 0, "level": current_level, "crossings": [], "next_theta": best_theta}
+        {
+            "iter": 0,
+            "level": current_level,
+            "crossings": [],
+            "next_theta": best_theta,
+            "elapsed": time.perf_counter() - start_time,
+        }
     ]
     if print_progress:
         print(
@@ -391,6 +401,7 @@ def maximize_level_value(
                 "crossings": crossing_angles,
                 "next_theta": next_theta if next_theta is not None else best_theta,
                 "next_level": next_level,
+                "elapsed": time.perf_counter() - start_time,
             }
         )
 
