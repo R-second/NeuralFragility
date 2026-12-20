@@ -3,7 +3,7 @@
 Recomputes the first-quadrant estimate (s_j = sqrt(1 - w_j^2) + i w_j,
 w_j = j / N) for a larger N on the same transition matrices as
 real_ieeg_analysis.py and compares it with the reference stored in the output
-of that script.  Used for the N = 1000 row of Table 3 and for the check with
+of that script.  Used for the N = 1000 row of Table 2 and for the check with
 N = 10000 on every tenth window.
 
 Usage:
