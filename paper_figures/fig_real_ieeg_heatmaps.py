@@ -1,7 +1,8 @@
 """Section 5 figure: neural fragility heatmaps of the iEEG recording.
 
-Upper panel: full search over the unit circle (Method 2).  Lower panel: the
-first-quadrant sampling of EZFragility on the same transition matrices.
+Panels: Method 2 and Method 1 (M = 1000), both searching the whole upper
+semicircle, and the first-quadrant sampling of EZFragility, all on the same
+transition matrices.
 
 Usage:
     python paper_figures/fig_real_ieeg_heatmaps.py --data real_ieeg_analysis.npz --output imgs/real_ieeg_heatmaps.pdf
@@ -42,9 +43,10 @@ def make_figure(data: str, output: str) -> None:
     setup_fonts()
     d = np.load(data)
     t = d["times"] - d["onset"]
-    panels = [("nf_m2", "(a) Search over the whole unit circle (Method 2)"),
-              ("nf_ez", "(b) First-quadrant sampling of EZFragility")]
-    fig, axes = plt.subplots(2, 1, figsize=(5.77, 4.8), sharex=True, constrained_layout=True)
+    panels = [("nf_m2", "(a) Method 2"),
+              ("nf_m1_1000", r"(b) Method 1 ($M=10^3$)"),
+              ("nf_ez", "(c) First-quadrant sampling of EZFragility")]
+    fig, axes = plt.subplots(3, 1, figsize=(5.77, 6.6), sharex=True, constrained_layout=True)
     n = d["nf_m2"].shape[0]
     extent = (t[0], t[-1], n + 0.5, 0.5)
     for ax, (key, title) in zip(axes, panels):
