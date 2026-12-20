@@ -1,6 +1,6 @@
 """Section 5 figure: neural fragility heatmaps of the iEEG recording.
 
-Panels: Method 2 and Method 1 (M = 1000), both searching the whole upper
+Panels: Method 1 (M = 1000) and Method 2, both searching the whole upper
 semicircle, and the first-quadrant sampling of EZFragility, all on the same
 transition matrices.
 
@@ -43,8 +43,8 @@ def make_figure(data: str, output: str) -> None:
     setup_fonts()
     d = np.load(data)
     t = d["times"] - d["onset"]
-    panels = [("nf_m2", "(a) Method 2"),
-              ("nf_m1_1000", r"(b) Method 1 ($M=10^3$)"),
+    panels = [("nf_m1_1000", r"(a) Method 1 ($M=10^3$)"),
+              ("nf_m2", "(b) Method 2"),
               ("nf_ez", "(c) First-quadrant sampling of EZFragility")]
     fig, axes = plt.subplots(3, 1, figsize=(5.77, 6.6), sharex=True, constrained_layout=True)
     n = d["nf_m2"].shape[0]
