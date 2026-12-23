@@ -38,7 +38,9 @@ def _load_hard_matrix() -> np.ndarray:
             pytest.param(
                 _load_hard_matrix(),
                 0.045643918165209386,
-                1.40212,
+                # Candidate angles are no longer rounded to 5 decimals, so the
+                # returned angle is the unrounded midpoint (radius unchanged).
+                1.402118727255853,
                 id="A_hard",
             )
         ),

@@ -23,7 +23,7 @@ def test_recommended_defaults_have_one_canonical_definition() -> None:
     assert DEFAULT_WINDOW_MS == 500.0
     assert DEFAULT_STEP_MS == 125.0
     assert DEFAULT_RIDGE == 1e-3
-    assert DEFAULT_EPSILON == 1e-6
+    assert DEFAULT_EPSILON == 0.0
     assert DEFAULT_METHOD == "branch filtering method"
 
 
